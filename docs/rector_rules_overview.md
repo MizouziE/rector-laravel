@@ -1058,6 +1058,25 @@ Change typehint of closure parameter in where method of Eloquent or Query Builde
 
 <br>
 
+## EmptyGuardedPropertyToUnguardedAttributeRector
+
+Changes model empty guarded property to use the Unguarded attribute
+
+- class: [`RectorLaravel\Rector\Class_\EmptyGuardedPropertyToUnguardedAttributeRector`](../src/Rector/Class_/EmptyGuardedPropertyToUnguardedAttributeRector.php)
+
+```diff
+ use Illuminate\Database\Eloquent\Model;
++use Illuminate\Database\Eloquent\Attributes\Unguarded;
+
++#[Unguarded]
+ class User extends Model
+ {
+-    protected $guarded = [];
+ }
+```
+
+<br>
+
 ## EmptyToBlankAndFilledFuncRector
 
 Replace use of the unsafe `empty()` function with Laravel's safer `blank()` & `filled()` functions.
@@ -2046,6 +2065,27 @@ Use PHP callable syntax instead of string syntax for controller route declaratio
 -    Route::get('/users', 'UserController@index');
 +    Route::get('/users', [\App\Http\Controllers\Admin\UserController::class, 'index']);
  })
+```
+
+<br>
+
+## RouteKeyMethodToRouteKeyAttributeRector
+
+Changes model `getRouteKeyName()` method to use the RouteKey attribute
+
+- class: [`RectorLaravel\Rector\Class_\RouteKeyMethodToRouteKeyAttributeRector`](../src/Rector/Class_/RouteKeyMethodToRouteKeyAttributeRector.php)
+
+```diff
+ use Illuminate\Database\Eloquent\Model;
+
++#[\Illuminate\Database\Eloquent\Attributes\RouteKey('slug')]
+ class Post extends Model
+ {
+-    public function getRouteKeyName(): string
+-    {
+-        return 'slug';
+-    }
+ }
 ```
 
 <br>
