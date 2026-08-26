@@ -166,34 +166,6 @@ Adds the HasFactory trait to Models.
 
 <br>
 
-## AddMockConsoleOutputFalseToConsoleTestsRector
-
-Add "$this->mockConsoleOutput = false"; to console tests that work with output content
-
-- class: [`RectorLaravel\Rector\Class_\AddMockConsoleOutputFalseToConsoleTestsRector`](../src/Rector/Class_/AddMockConsoleOutputFalseToConsoleTestsRector.php)
-
-```diff
- use Illuminate\Support\Facades\Artisan;
- use Illuminate\Foundation\Testing\TestCase;
-
- final class SomeTest extends TestCase
- {
-+    protected function setUp(): void
-+    {
-+        parent::setUp();
-+
-+        $this->mockConsoleOutput = false;
-+    }
-+
-     public function test(): void
-     {
-         $this->assertEquals('content', \trim((new Artisan())::output()));
-     }
- }
-```
-
-<br>
-
 ## AddParentBootToModelClassMethodRector
 
 Add `parent::boot();` call to `boot()` class method in child of `Illuminate\Database\Eloquent\Model`
@@ -1190,6 +1162,8 @@ Use the static factory method instead of global factory function.
 
 Encapsulate simple factory `->has()/->for()` relationship calls into their magic method equivalents.
 
+The magic methods build their factory from the model the relation returns rather than from the class named in the call, so a relation typed without generics is trusted to return the model the factory was created for.
+
 - class: [`RectorLaravel\Rector\MethodCall\FactoryHasForToMagicMethodRector`](../src/Rector/MethodCall/FactoryHasForToMagicMethodRector.php)
 
 ```diff
@@ -1820,37 +1794,6 @@ Replace assertTimesSent with assertSentTimes
 ```diff
 -Notification::assertTimesSent(1, SomeNotification::class);
 +Notification::assertSentTimes(SomeNotification::class, 1);
-```
-
-<br>
-
-## ReplaceExpectsMethodsInTestsRector
-
-Replace expectJobs and expectEvents methods in tests
-
-- class: [`RectorLaravel\Rector\Class_\ReplaceExpectsMethodsInTestsRector`](../src/Rector/Class_/ReplaceExpectsMethodsInTestsRector.php)
-
-```diff
- use Illuminate\Foundation\Testing\TestCase;
-
- class SomethingTest extends TestCase
- {
-     public function testSomething()
-     {
--        $this->expectsJobs([\App\Jobs\SomeJob::class, \App\Jobs\SomeOtherJob::class]);
--        $this->expectsEvents(\App\Events\SomeEvent::class);
--        $this->doesntExpectEvents(\App\Events\SomeOtherEvent::class);
-+        \Illuminate\Support\Facades\Bus::fake([\App\Jobs\SomeJob::class, \App\Jobs\SomeOtherJob::class]);
-+        \Illuminate\Support\Facades\Event::fake([\App\Events\SomeEvent::class, \App\Events\SomeOtherEvent::class]);
-
-         $this->get('/');
-+
-+        \Illuminate\Support\Facades\Bus::assertDispatched(\App\Jobs\SomeJob::class);
-+        \Illuminate\Support\Facades\Bus::assertDispatched(\App\Jobs\SomeOtherJob::class);
-+        \Illuminate\Support\Facades\Event::assertDispatched(\App\Events\SomeEvent::class);
-+        \Illuminate\Support\Facades\Event::assertNotDispatched(\App\Events\SomeOtherEvent::class);
-     }
- }
 ```
 
 <br>
