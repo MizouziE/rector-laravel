@@ -9,6 +9,7 @@ use PHPStan\Reflection\ClassReflection;
 use PHPStan\Reflection\ExtendedMethodReflection;
 use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Type\ObjectType;
+use PHPStan\Type\Type;
 use ReflectionException;
 use Throwable;
 
@@ -101,6 +102,14 @@ final readonly class ModelAnalyzer
      */
     public function isRelationshipOnModel(string|ObjectType $model, string $relationName, Scope $scope): bool
     {
+        return $this->getRelationshipType($model, $relationName, $scope) instanceof Type;
+    }
+
+    /**
+     * @param  class-string<Model>|ObjectType  $model
+     */
+    public function getRelationshipType(string|ObjectType $model, string $relationName, Scope $scope): ?Type
+    {
         if (! is_string($model)) {
             /** @var class-string<Model> $model */
             $model = $model->getClassName();
@@ -109,7 +118,7 @@ final readonly class ModelAnalyzer
         $classReflection = $this->getClass($model);
 
         if (! $classReflection->hasMethod($relationName)) {
-            return false;
+            return null;
         }
 
         $extendedMethodReflection = $classReflection->getMethod($relationName, $scope);
@@ -122,11 +131,11 @@ final readonly class ModelAnalyzer
             }
 
             if (self::relationType()->isSuperTypeOf($returnType)->yes()) {
-                return true;
+                return $returnType;
             }
         }
 
-        return false;
+        return null;
     }
 
     private function usesScopeAttribute(ExtendedMethodReflection $extendedMethodReflection): bool

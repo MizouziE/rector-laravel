@@ -2,6 +2,7 @@
 
 namespace RectorLaravel\Tests\NodeAnalyzer;
 
+use PHPStan\Type\Type;
 use PHPUnit\Framework\Assert;
 use Rector\NodeTypeResolver\PHPStan\Scope\ScopeFactory;
 use Rector\Testing\PHPUnit\AbstractLazyTestCase;
@@ -123,5 +124,35 @@ final class ModelAnalyzerTest extends AbstractLazyTestCase
         );
 
         Assert::assertFalse($result);
+    }
+
+    /**
+     * @test
+     */
+    public function it_can_retrieve_the_relationship_type(): void
+    {
+        $modelAnalyzer = $this->make(ModelAnalyzer::class);
+        $scopeFactory = $this->make(ScopeFactory::class);
+        $mutatingScope = $scopeFactory->createFromFile(__DIR__ . '/Source/SomeModel.php');
+
+        $result = $modelAnalyzer->getRelationshipType(
+            'RectorLaravel\Tests\NodeAnalyzer\Source\SomeModel',
+            'relationship',
+            $mutatingScope,
+        );
+
+        Assert::assertInstanceOf(Type::class, $result);
+        Assert::assertSame(
+            'Illuminate\Database\Eloquent\Relations\HasMany',
+            $result->getObjectClassNames()[0] ?? null,
+        );
+
+        $result = $modelAnalyzer->getRelationshipType(
+            'RectorLaravel\Tests\NodeAnalyzer\Source\SomeModel',
+            'someGenericFunction',
+            $mutatingScope,
+        );
+
+        Assert::assertNull($result);
     }
 }
