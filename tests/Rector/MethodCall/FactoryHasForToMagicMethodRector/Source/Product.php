@@ -35,6 +35,11 @@ class Product extends Model
 
     public function labels(): MorphToMany
     {
-        return $this->morphToMany(Label::class, 'labelable'); // LOL
+        return $this->morphToMany(Label::class, 'labelable');
+    }
+
+    public function product_variations(): BelongsToMany
+    {
+        return $this->belongsToMany(Variation::class);
     }
 }

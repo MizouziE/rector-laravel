@@ -10,6 +10,9 @@ class Variation extends Model
 {
     use HasFactory;
 
+    /**
+     * @return BelongsTo<Type, Variation>
+     */
     public function type(): BelongsTo
     {
         return $this->belongsTo(Type::class);
