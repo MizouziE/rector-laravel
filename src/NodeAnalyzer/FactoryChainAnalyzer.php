@@ -6,6 +6,7 @@ namespace RectorLaravel\NodeAnalyzer;
 
 use Doctrine\Inflector\Inflector;
 use Doctrine\Inflector\InflectorFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -42,24 +43,20 @@ final readonly class FactoryChainAnalyzer
     public function resolveMagicMethod(MethodCall $methodCall, Scope $scope): ?FactoryMagicMethod
     {
         $prefix = $this->nodeNameResolver->getName($methodCall->name);
-        $args = $methodCall->getArgs();
+        $factoryArg = $methodCall->getArg('factory', 0);
 
-        if (! in_array($prefix, ['has', 'for'], true)) {
-            return null;
-        }
-
-        if ($args === [] || count($args) > 2) {
+        if (! in_array($prefix, ['has', 'for'], true) || ! $factoryArg instanceof Arg) {
             return null;
         }
 
         $model = $this->resolveFactoryModel($methodCall->var);
-        $relatedModel = $this->resolveFactoryModel($args[0]->value);
+        $relatedModel = $this->resolveFactoryModel($factoryArg->value);
 
         if ($model === null || $relatedModel === null) {
             return null;
         }
 
-        $relation = $this->resolveRelationName($prefix, $args[1] ?? null, $model, $relatedModel);
+        $relation = $this->resolveRelationName($prefix, $methodCall->getArg('relationship', 1), $model, $relatedModel);
 
         if ($relation === null) {
             return null;
@@ -71,7 +68,7 @@ final readonly class FactoryChainAnalyzer
             return null;
         }
 
-        $factoryCountAndState = $this->factoryArgumentsAnalyzer->resolveCountAndState($args[0]->value);
+        $factoryCountAndState = $this->factoryArgumentsAnalyzer->resolveCountAndState($factoryArg->value);
 
         if (! $factoryCountAndState instanceof FactoryCountAndState) {
             return null;
@@ -86,16 +83,13 @@ final readonly class FactoryChainAnalyzer
         return new FactoryMagicMethod($name, $arguments);
     }
 
-    /**
-     * @return class-string<Model>|null
-     */
     private function resolveFactoryModel(Expr $expr): ?string
     {
         while ($expr instanceof MethodCall) {
             $expr = $expr->var;
         }
 
-        if (! $expr instanceof StaticCall || ! $this->nodeNameResolver->isName($expr->name, 'factory')) {
+        if (! $expr instanceof StaticCall || $expr->isFirstClassCallable() || ! $this->nodeNameResolver->isName($expr->name, 'factory')) {
             return null;
         }
 
@@ -105,17 +99,9 @@ final readonly class FactoryChainAnalyzer
             return null;
         }
 
-        if (! $this->reflectionProvider->getClass($className)->is(Model::class)) {
-            return null;
-        }
-
-        /** @var class-string<Model> $className */
-        return $className;
+        return $this->reflectionProvider->getClass($className)->hasTraitUse(HasFactory::class) ? $className : null;
     }
 
-    /**
-     * @param  class-string<Model>  $model
-     */
     private function resolveRelationName(string $prefix, ?Arg $relationArg, string $model, string $relatedModel): ?string
     {
         // a hand written relation name is taken as is by the framework, but only a literal one can be read here
@@ -148,9 +134,6 @@ final readonly class FactoryChainAnalyzer
         return $this->inflector->camelize($suffix) === $relation ? $prefix . $suffix : null;
     }
 
-    /**
-     * @param  class-string<Model>  $model
-     */
     private function isEncapsulatableRelation(
         string $prefix,
         string $model,

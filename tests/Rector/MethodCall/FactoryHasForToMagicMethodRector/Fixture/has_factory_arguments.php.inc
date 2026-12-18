@@ -8,6 +8,8 @@ use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Sourc
 User::factory()->has(Post::factory(3))->create();
 User::factory()->has(Post::factory(['published' => true]))->create();
 User::factory()->has(Post::factory(3, ['published' => true]))->create();
+User::factory()->has(Post::factory(count: 3))->create();
+User::factory()->has(Post::factory(state: ['published' => true], count: 3))->create();
 
 ?>
 -----
@@ -20,6 +22,8 @@ use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Sourc
 
 User::factory()->hasPosts(3)->create();
 User::factory()->hasPosts(['published' => true])->create();
+User::factory()->hasPosts(3, ['published' => true])->create();
+User::factory()->hasPosts(3)->create();
 User::factory()->hasPosts(3, ['published' => true])->create();
 
 ?>

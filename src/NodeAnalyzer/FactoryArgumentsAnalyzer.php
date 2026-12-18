@@ -26,25 +26,32 @@ final readonly class FactoryArgumentsAnalyzer
         $state = null;
 
         while ($expr instanceof MethodCall) {
-            $name = $this->nodeNameResolver->getName($expr->name);
-            $args = $expr->getArgs();
-            $value = $args[0]->value ?? null;
+            $arg = match ($this->nodeNameResolver->getName($expr->name)) {
+                'count', 'times' => $expr->getArg('count', 0),
+                'state' => $expr->getArg('state', 0),
+                default => null,
+            };
 
-            if (count($args) !== 1 || ! $value instanceof Expr || ! in_array($name, ['times', 'count', 'state'], true)) {
+            // getArg() cannot match a spread or an unknown name, so the call must hold nothing besides what it matched
+            if (! $arg instanceof Arg || count($expr->getArgs()) !== 1) {
                 return null;
             }
 
             // times() is static, so it throws away the factory it was called on and everything configured on it
-            if ($name === 'times' && ! $this->isBareFactoryCall($expr->var)) {
+            if ($this->nodeNameResolver->isName($expr->name, 'times') && ! $this->isBareFactoryCall($expr->var)) {
                 return null;
             }
 
-            if ($name === 'state' && ! $state instanceof Array_ && $value instanceof Array_) {
-                $state = $value;
-            } elseif ($name !== 'state' && ! $count instanceof Expr) {
-                $count = $value;
-            } else {
+            if ($this->nodeNameResolver->isName($expr->name, 'state')) {
+                if ($state instanceof Array_ || ! $arg->value instanceof Array_) {
+                    return null;
+                }
+
+                $state = $arg->value;
+            } elseif ($count instanceof Expr) {
                 return null;
+            } else {
+                $count = $arg->value;
             }
 
             $expr = $expr->var;
@@ -61,7 +68,7 @@ final readonly class FactoryArgumentsAnalyzer
     {
         return $expr instanceof StaticCall
             && $this->nodeNameResolver->isName($expr->name, 'factory')
-            && $expr->getArgs() === [];
+            && $expr->args === [];
     }
 
     /**
@@ -71,49 +78,46 @@ final readonly class FactoryArgumentsAnalyzer
         StaticCall $staticCall,
         FactoryCountAndState $factoryCountAndState,
     ): ?FactoryCountAndState {
-        $args = $staticCall->getArgs();
+        $countArg = $staticCall->getArg('count', 0);
+        $stateArg = $staticCall->getArg('state', 1);
 
-        if ($args === []) {
-            return $factoryCountAndState;
-        }
-
-        if (count($args) > 2) {
+        if ($staticCall->isFirstClassCallable() || count(array_filter([$countArg, $stateArg])) !== count($staticCall->getArgs())) {
             return null;
         }
 
-        $first = $args[0]->value;
-
-        if ($first instanceof Array_) {
-            if (count($args) !== 1) {
+        // an array given as the count is taken as the state, and the state argument is then ignored by the framework
+        if ($countArg instanceof Arg && $countArg->value instanceof Array_) {
+            if ($stateArg instanceof Arg) {
                 return null;
             }
 
-            $state = $this->mergeState($first, $factoryCountAndState->getState());
-
-            return $state instanceof Array_
-                ? new FactoryCountAndState($factoryCountAndState->getCount(), $state)
-                : null;
+            [$countArg, $stateArg] = [null, $countArg];
         }
 
-        if ($factoryCountAndState->getCount() instanceof Expr || ! is_numeric($this->valueResolver->getValue($first))) {
-            return null;
+        $count = $factoryCountAndState->getCount();
+        $state = $factoryCountAndState->getState();
+
+        if ($countArg instanceof Arg) {
+            if ($count instanceof Expr || ! is_numeric($this->valueResolver->getValue($countArg->value))) {
+                return null;
+            }
+
+            $count = $countArg->value;
         }
 
-        $second = $args[1] ?? null;
+        if ($stateArg instanceof Arg) {
+            if (! $stateArg->value instanceof Array_) {
+                return null;
+            }
 
-        if (! $second instanceof Arg) {
-            return new FactoryCountAndState($first, $factoryCountAndState->getState());
+            $state = $this->mergeState($stateArg->value, $state);
+
+            if (! $state instanceof Array_) {
+                return null;
+            }
         }
 
-        if (! $second->value instanceof Array_) {
-            return null;
-        }
-
-        $state = $this->mergeState($second->value, $factoryCountAndState->getState());
-
-        return $state instanceof Array_
-            ? new FactoryCountAndState($first, $state)
-            : null;
+        return new FactoryCountAndState($count, $state);
     }
 
     private function mergeState(Array_ $factoryState, ?Array_ $chainState): ?Array_

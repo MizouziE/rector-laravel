@@ -68,7 +68,7 @@ CODE_SAMPLE
      */
     public function refactor(Node $node): ?MethodCall
     {
-        if (! $this->isNames($node->name, ['has', 'for'])) {
+        if ($this->shouldSkip($node)) {
             return null;
         }
 
@@ -82,5 +82,18 @@ CODE_SAMPLE
         $node->args = array_map(static fn (Expr $expr): Arg => new Arg($expr), $magicMethod->getArgs());
 
         return $node;
+    }
+
+    private function shouldSkip(MethodCall $methodCall): bool
+    {
+        if (! $this->isNames($methodCall->name, ['has', 'for']) || $methodCall->isFirstClassCallable()) {
+            return true;
+        }
+
+        $factoryArg = $methodCall->getArg('factory', 0);
+
+        // getArg() cannot match a spread or an unknown name, so the call must hold nothing besides what it matched
+        return ! $factoryArg instanceof Arg
+            || count(array_filter([$factoryArg, $methodCall->getArg('relationship', 1)])) !== count($methodCall->getArgs());
     }
 }
