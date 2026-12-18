@@ -7,9 +7,11 @@ namespace RectorLaravel\NodeAnalyzer;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\Array_;
+use PhpParser\Node\Expr\ConstFetch;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
 use Rector\NodeNameResolver\NodeNameResolver;
+use Rector\NodeTypeResolver\NodeTypeResolver;
 use Rector\PhpParser\Node\Value\ValueResolver;
 use RectorLaravel\ValueObject\FactoryCountAndState;
 
@@ -17,6 +19,7 @@ final readonly class FactoryArgumentsAnalyzer
 {
     public function __construct(
         private NodeNameResolver $nodeNameResolver,
+        private NodeTypeResolver $nodeTypeResolver,
         private ValueResolver $valueResolver,
     ) {}
 
@@ -94,11 +97,17 @@ final readonly class FactoryArgumentsAnalyzer
             [$countArg, $stateArg] = [null, $countArg];
         }
 
+        // a null count is the default, so there is nothing to carry over
+        if ($countArg instanceof Arg && $countArg->value instanceof ConstFetch && $this->nodeNameResolver->isName($countArg->value, 'null')) {
+            $countArg = null;
+        }
+
         $count = $factoryCountAndState->getCount();
         $state = $factoryCountAndState->getState();
 
         if ($countArg instanceof Arg) {
-            if ($count instanceof Expr || ! is_numeric($this->valueResolver->getValue($countArg->value))) {
+            // read the way FactoryCountAndStateToMethodCallsRector reads it, so the outcome is the same whichever runs first
+            if ($count instanceof Expr || ! $this->nodeTypeResolver->getType($countArg->value)->isInteger()->yes()) {
                 return null;
             }
 
