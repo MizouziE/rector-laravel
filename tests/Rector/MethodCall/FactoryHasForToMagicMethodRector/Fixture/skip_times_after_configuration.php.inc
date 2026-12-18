@@ -5,7 +5,7 @@ namespace RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector
 use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Product;
 use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Variation;
 
-function makeWithRelation(string $relation)
-{
-    return Product::factory()->has(Variation::factory(), $relation)->create();
-}
+Product::factory()->has(Variation::factory()->state(['online' => true])->times(3))->create();
+Product::factory()->has(Variation::factory(['online' => true])->times(3))->create();
+
+?>

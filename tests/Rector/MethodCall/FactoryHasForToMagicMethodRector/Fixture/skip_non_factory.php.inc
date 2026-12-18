@@ -8,3 +8,5 @@ function hasKey(Collection $collection): bool
 {
     return $collection->has('variations');
 }
+
+?>

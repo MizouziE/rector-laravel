@@ -6,3 +6,5 @@ use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Sourc
 use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Product;
 
 Photo::factory()->for(Product::factory(), 'model')->create();
+
+?>

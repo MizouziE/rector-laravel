@@ -6,3 +6,5 @@ use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Sourc
 use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Variation;
 
 Type::factory()->has(Variation::factory())->create();
+
+?>

@@ -5,10 +5,9 @@ namespace RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector
 use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Product;
 use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Variation;
 
-Product::factory()
-    ->hasPhoto()
-    ->has(Variation::factory()->times(2))
-    ->create();
+Product::factory()->has(Variation::factory(3))->create();
+Product::factory()->has(Variation::factory(['online' => true]))->create();
+Product::factory()->has(Variation::factory(3, ['online' => true]))->create();
 
 ?>
 -----
@@ -19,9 +18,8 @@ namespace RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector
 use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Product;
 use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Variation;
 
-Product::factory()
-    ->hasPhoto()
-    ->hasVariations(2)
-    ->create();
+Product::factory()->hasVariations(3)->create();
+Product::factory()->hasVariations(['online' => true])->create();
+Product::factory()->hasVariations(3, ['online' => true])->create();
 
 ?>
