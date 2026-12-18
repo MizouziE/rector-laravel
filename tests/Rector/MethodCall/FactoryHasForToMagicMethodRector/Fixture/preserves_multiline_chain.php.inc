@@ -5,9 +5,27 @@ namespace RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector
 use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Post;
 use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\User;
 
-Post::factory()
-    ->for(User::factory()->state(['name' => 'Taylor']))
+User::factory()
+    ->has(Post::factory())
     ->create();
+
+User::factory()->has(Post::factory())
+    ->create();
+
+User::factory()
+    ->has(Post::factory(3, [
+        'published' => true,
+        'featured' => false,
+    ]))
+    ->create();
+
+function makeUser()
+{
+    return User::factory()
+        ->hasRoles()
+        ->has(Post::factory(3, ['published' => true]))
+        ->create();
+}
 
 ?>
 -----
@@ -18,8 +36,26 @@ namespace RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector
 use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Post;
 use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\User;
 
-Post::factory()
-    ->forUser(['name' => 'Taylor'])
+User::factory()
+    ->hasPosts()
     ->create();
+
+User::factory()->hasPosts()
+    ->create();
+
+User::factory()
+    ->hasPosts(3, [
+        'published' => true,
+        'featured' => false,
+    ])
+    ->create();
+
+function makeUser()
+{
+    return User::factory()
+        ->hasRoles()
+        ->hasPosts(3, ['published' => true])
+        ->create();
+}
 
 ?>
