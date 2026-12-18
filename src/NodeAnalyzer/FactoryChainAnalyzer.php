@@ -99,7 +99,9 @@ final readonly class FactoryChainAnalyzer
             return null;
         }
 
-        return $this->reflectionProvider->getClass($className)->hasTraitUse(HasFactory::class) ? $className : null;
+        $classReflection = $this->reflectionProvider->getClass($className);
+
+        return $classReflection->hasTraitUse(HasFactory::class) ? $classReflection->getName() : null;
     }
 
     private function resolveRelationName(string $prefix, ?Arg $relationArg, string $model, string $relatedModel): ?string
@@ -161,19 +163,19 @@ final readonly class FactoryChainAnalyzer
     }
 
     /**
-     * The magic method builds its factory from the model the relation returns, so a relation naming a different one
-     * would swap out the model being created.
+     * The magic method builds its factory from the model the relation returns, so a relation naming a different one,
+     * even a parent of the factory's model, would swap out the model being created.
      */
     private function relatesTo(Type $relationType, string $relatedModel): bool
     {
-        $declaredRelated = $relationType->getTemplateType(Relation::class, 'TRelatedModel');
+        $declaredRelated = $relationType->getTemplateType(Relation::class, 'TRelatedModel')->getObjectClassNames();
 
-        // relations are commonly typed without generics, leaving nothing to check against
-        if ((new ObjectType(Model::class))->isSuperTypeOf($declaredRelated)->no()) {
+        // relations are commonly typed without generics, which leaves the template at its bound and nothing to check against
+        if ($declaredRelated === [] || $declaredRelated === [Model::class]) {
             return true;
         }
 
-        return $declaredRelated->isSuperTypeOf(new ObjectType($relatedModel))->yes();
+        return $declaredRelated === [$relatedModel];
     }
 
     /**
