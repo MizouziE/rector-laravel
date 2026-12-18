@@ -3,10 +3,13 @@
 namespace RectorLaravel\NodeAnalyzer;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use InvalidArgumentException;
+use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ClassReflection;
 use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Type\ObjectType;
+use PHPStan\Type\Type;
 use RectorLaravel\Tests\NodeAnalyzer\ModelAnalyzerTest;
 use ReflectionException;
 use Throwable;
@@ -108,6 +111,31 @@ final readonly class ModelAnalyzer
         return $parentClassReflection->getNativeMethod($methodName)
             ->getDeclaringClass()
             ->getName() === 'Illuminate\Database\Eloquent\Model';
+    }
+
+    public function getRelationshipType(string $model, string $relationName, Scope $scope): ?Type
+    {
+        if (! $this->reflectionProvider->hasClass($model)) {
+            return null;
+        }
+
+        $classReflection = $this->reflectionProvider->getClass($model);
+
+        if (! $classReflection->is(Model::class) || ! $classReflection->hasMethod($relationName)) {
+            return null;
+        }
+
+        $relationType = new ObjectType(Relation::class);
+
+        foreach ($classReflection->getMethod($relationName, $scope)->getVariants() as $extendedParametersAcceptor) {
+            $returnType = $extendedParametersAcceptor->getReturnType();
+
+            if ($relationType->isSuperTypeOf($returnType)->yes()) {
+                return $returnType;
+            }
+        }
+
+        return null;
     }
 
     /**

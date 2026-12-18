@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace RectorLaravel\NodeAnalyzer;
 
+use Doctrine\Inflector\Inflector;
+use Doctrine\Inflector\InflectorFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasOneOrMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
-use Illuminate\Support\Str;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\Array_;
@@ -26,13 +28,16 @@ use RectorLaravel\ValueObject\FactoryMagicMethod;
 
 final readonly class FactoryChainAnalyzer
 {
+    private Inflector $inflector;
+
     public function __construct(
         private NodeNameResolver $nodeNameResolver,
         private ModelAnalyzer $modelAnalyzer,
-        private RelationshipAnalyzer $relationshipAnalyzer,
         private ReflectionProvider $reflectionProvider,
         private FactoryArgumentsAnalyzer $factoryArgumentsAnalyzer,
-    ) {}
+    ) {
+        $this->inflector = InflectorFactory::create()->build();
+    }
 
     public function resolveMagicMethod(MethodCall $methodCall, Scope $scope): ?FactoryMagicMethod
     {
@@ -118,18 +123,18 @@ final readonly class FactoryChainAnalyzer
             return $relationArg->value instanceof String_ ? $relationArg->value->value : null;
         }
 
-        $basename = Str::afterLast($relatedModel, '\\');
+        $basename = $this->nodeNameResolver->getShortName($relatedModel);
 
         if ($prefix === 'for') {
-            return Str::camel($basename);
+            return $this->inflector->camelize($basename);
         }
 
-        $guess = Str::camel(Str::plural($basename));
+        $guess = $this->inflector->camelize($this->inflector->pluralize($basename));
 
         // the framework probes the guess with method_exists(), which an @method annotation does not satisfy
         return $this->reflectionProvider->getClass($model)->hasNativeMethod($guess)
             ? $guess
-            : Str::singular($guess);
+            : $this->inflector->singularize($guess);
     }
 
     /**
@@ -140,7 +145,7 @@ final readonly class FactoryChainAnalyzer
     {
         $suffix = ucfirst($relation);
 
-        return Str::camel($suffix) === $relation ? $prefix . $suffix : null;
+        return $this->inflector->camelize($suffix) === $relation ? $prefix . $suffix : null;
     }
 
     /**
@@ -178,10 +183,10 @@ final readonly class FactoryChainAnalyzer
      */
     private function relatesTo(Type $relationType, string $relatedModel): bool
     {
-        $declaredRelated = $this->relationshipAnalyzer->resolveRelatedForRelation($relationType);
+        $declaredRelated = $relationType->getTemplateType(Relation::class, 'TRelatedModel');
 
         // relations are commonly typed without generics, leaving nothing to check against
-        if (! $declaredRelated instanceof Type) {
+        if ((new ObjectType(Model::class))->isSuperTypeOf($declaredRelated)->no()) {
             return true;
         }
 
