@@ -104,11 +104,10 @@ final readonly class FactoryChainAnalyzer
         return $classReflection->hasTraitUse(HasFactory::class) ? $classReflection->getName() : null;
     }
 
-    private function resolveRelationName(string $prefix, ?Arg $relationArg, string $model, string $relatedModel): ?string
+    private function resolveRelationName(string $prefix, ?Arg $relationshipArg, string $model, string $relatedModel): ?string
     {
-        // a hand written relation name is taken as is by the framework, but only a literal one can be read here
-        if ($relationArg instanceof Arg) {
-            return $relationArg->value instanceof String_ ? $relationArg->value->value : null;
+        if ($relationshipArg instanceof Arg) {
+            return $relationshipArg->value instanceof String_ ? $relationshipArg->value->value : null;
         }
 
         $basename = $this->nodeNameResolver->getShortName($relatedModel);
@@ -119,16 +118,11 @@ final readonly class FactoryChainAnalyzer
 
         $guess = $this->inflector->camelize($this->inflector->pluralize($basename));
 
-        // the framework probes the guess with method_exists(), which an @method annotation does not satisfy
         return $this->reflectionProvider->getClass($model)->hasNativeMethod($guess)
             ? $guess
             : $this->inflector->singularize($guess);
     }
 
-    /**
-     * The framework reads the relation back off the method name with Str::camel(), so a name not surviving the round
-     * trip would reach a different relation, or none at all.
-     */
     private function resolveMagicMethodName(string $prefix, string $relation): ?string
     {
         $suffix = ucfirst($relation);
@@ -150,10 +144,8 @@ final readonly class FactoryChainAnalyzer
         }
 
         $reachable = match ($prefix) {
-            // MorphTo resolves its related model from the record, leaving the magic method nothing to build
             'for' => $this->isRelation(BelongsTo::class, $relationType)
                 && ! $this->isRelation(MorphTo::class, $relationType),
-            // any other relationship is left alone, because creating through it is a no-op
             'has' => $this->isRelation(HasOneOrMany::class, $relationType)
                 || $this->isRelation(BelongsToMany::class, $relationType),
             default => false,
@@ -162,25 +154,17 @@ final readonly class FactoryChainAnalyzer
         return $reachable && $this->relatesTo($relationType, $relatedModel);
     }
 
-    /**
-     * The magic method builds its factory from the model the relation returns, so a relation naming a different one,
-     * even a parent of the factory's model, would swap out the model being created.
-     */
     private function relatesTo(Type $relationType, string $relatedModel): bool
     {
-        $declaredRelated = $relationType->getTemplateType(Relation::class, 'TRelatedModel')->getObjectClassNames();
+        $declaredRelatedModels = $relationType->getTemplateType(Relation::class, 'TRelatedModel')->getObjectClassNames();
 
-        // relations are commonly typed without generics, which leaves the template at its bound and nothing to check against
-        if ($declaredRelated === [] || $declaredRelated === [Model::class]) {
+        if ($declaredRelatedModels === [] || $declaredRelatedModels === [Model::class]) {
             return true;
         }
 
-        return $declaredRelated === [$relatedModel];
+        return $declaredRelatedModels === [$relatedModel];
     }
 
-    /**
-     * @param  class-string  $relationClass
-     */
     private function isRelation(string $relationClass, Type $relationType): bool
     {
         return (new ObjectType($relationClass))->isSuperTypeOf($relationType)->yes();
@@ -195,7 +179,6 @@ final readonly class FactoryChainAnalyzer
         $state = $factoryCountAndState->getState();
 
         if ($prefix === 'for') {
-            // forX() hands its argument to state(), leaving no way to carry a count over
             if ($count instanceof Expr) {
                 return null;
             }

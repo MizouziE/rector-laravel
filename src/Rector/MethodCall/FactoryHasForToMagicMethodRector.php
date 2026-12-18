@@ -80,8 +80,9 @@ CODE_SAMPLE
             return null;
         }
 
-        // a call losing or gaining arguments is printed afresh, which would pull it up onto the line before
-        if ($node->name->getStartLine() > $node->var->getEndLine()) {
+        $isOnItsOwnLine = $node->name->getStartLine() > $node->var->getEndLine();
+
+        if ($isOnItsOwnLine) {
             $node->setAttribute(AttributeKey::NEWLINE_ON_FLUENT_CALL, true);
         }
 
@@ -104,9 +105,8 @@ CODE_SAMPLE
         }
 
         $factoryArg = $methodCall->getArg('factory', 0);
+        $matchedArgs = array_filter([$factoryArg, $methodCall->getArg('relationship', 1)]);
 
-        // getArg() cannot match a spread or an unknown name, so the call must hold nothing besides what it matched
-        return ! $factoryArg instanceof Arg
-            || count(array_filter([$factoryArg, $methodCall->getArg('relationship', 1)])) !== count($methodCall->getArgs());
+        return ! $factoryArg instanceof Arg || count($matchedArgs) !== count($methodCall->getArgs());
     }
 }

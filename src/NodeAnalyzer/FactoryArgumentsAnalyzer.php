@@ -7,7 +7,6 @@ namespace RectorLaravel\NodeAnalyzer;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\Array_;
-use PhpParser\Node\Expr\ConstFetch;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
 use Rector\NodeNameResolver\NodeNameResolver;
@@ -35,12 +34,10 @@ final readonly class FactoryArgumentsAnalyzer
                 default => null,
             };
 
-            // getArg() cannot match a spread or an unknown name, so the call must hold nothing besides what it matched
             if (! $arg instanceof Arg || count($expr->getArgs()) !== 1) {
                 return null;
             }
 
-            // times() is static, so it throws away the factory it was called on and everything configured on it
             if ($this->nodeNameResolver->isName($expr->name, 'times') && ! $this->isBareFactoryCall($expr->var)) {
                 return null;
             }
@@ -74,21 +71,18 @@ final readonly class FactoryArgumentsAnalyzer
             && $expr->args === [];
     }
 
-    /**
-     * Model::factory() takes the same count and state pair as the chain, so both fold into one set of arguments.
-     */
     private function mergeFactoryArguments(
         StaticCall $staticCall,
         FactoryCountAndState $factoryCountAndState,
     ): ?FactoryCountAndState {
         $countArg = $staticCall->getArg('count', 0);
         $stateArg = $staticCall->getArg('state', 1);
+        $matchedArgs = array_filter([$countArg, $stateArg]);
 
-        if ($staticCall->isFirstClassCallable() || count(array_filter([$countArg, $stateArg])) !== count($staticCall->getArgs())) {
+        if ($staticCall->isFirstClassCallable() || count($matchedArgs) !== count($staticCall->getArgs())) {
             return null;
         }
 
-        // an array given as the count is taken as the state, and the state argument is then ignored by the framework
         if ($countArg instanceof Arg && $countArg->value instanceof Array_) {
             if ($stateArg instanceof Arg) {
                 return null;
@@ -97,8 +91,7 @@ final readonly class FactoryArgumentsAnalyzer
             [$countArg, $stateArg] = [null, $countArg];
         }
 
-        // a null count is the default, so there is nothing to carry over
-        if ($countArg instanceof Arg && $countArg->value instanceof ConstFetch && $this->nodeNameResolver->isName($countArg->value, 'null')) {
+        if ($countArg instanceof Arg && $this->valueResolver->isNull($countArg->value)) {
             $countArg = null;
         }
 
@@ -106,7 +99,6 @@ final readonly class FactoryArgumentsAnalyzer
         $state = $factoryCountAndState->getState();
 
         if ($countArg instanceof Arg) {
-            // read the way FactoryCountAndStateToMethodCallsRector reads it, so the outcome is the same whichever runs first
             if ($count instanceof Expr || ! $this->nodeTypeResolver->getType($countArg->value)->isInteger()->yes()) {
                 return null;
             }
@@ -138,7 +130,6 @@ final readonly class FactoryArgumentsAnalyzer
         $factoryKeys = $this->resolveKeys($factoryState);
         $chainKeys = $this->resolveKeys($chainState);
 
-        // a key given on both sides would print as a duplicate array key, so the call is left alone
         if ($factoryKeys === null || $chainKeys === null || array_intersect($factoryKeys, $chainKeys) !== []) {
             return null;
         }
