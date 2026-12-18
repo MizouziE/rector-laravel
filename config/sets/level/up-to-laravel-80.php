@@ -5,7 +5,9 @@ declare(strict_types=1);
 use Rector\Config\RectorConfig;
 use RectorLaravel\Set\LaravelLevelSetList;
 use RectorLaravel\Set\LaravelSetList;
+use RectorLaravel\Set\LevelSetDeprecationNotifier;
 
-return static function (RectorConfig $rectorConfig): void {
-    $rectorConfig->sets([LaravelSetList::LARAVEL_80, LaravelLevelSetList::UP_TO_LARAVEL_70]);
-};
+LevelSetDeprecationNotifier::notify(__FILE__);
+
+return RectorConfig::configure()
+    ->withSets([LaravelSetList::LARAVEL_80, LaravelLevelSetList::UP_TO_LARAVEL_70]);

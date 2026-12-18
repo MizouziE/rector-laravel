@@ -15,15 +15,17 @@ use PhpParser\Node\Identifier;
 use PhpParser\Node\Scalar\String_;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\MethodReflection;
+use PHPStan\Reflection\ReflectionProvider;
 use Rector\Contract\Rector\ConfigurableRectorInterface;
 use Rector\NodeTypeResolver\Node\AttributeKey;
 use Rector\PhpParser\Node\Value\ValueResolver;
 use Rector\Reflection\ReflectionResolver;
+use Rector\RuleDoc\CodeSample\ConfiguredCodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use RectorLaravel\AbstractRector;
 use RectorLaravel\NodeFactory\RouterRegisterNodeAnalyzer;
+use RectorLaravel\NodeVisitor\RouteGroupNamespaceNodeVisitor;
 use RectorLaravel\Tests\Rector\StaticCall\RouteActionCallableRector\RouteActionCallableRectorTest;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\ConfiguredCodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 use Webmozart\Assert\Assert;
 
 /**
@@ -35,9 +37,7 @@ final class RouteActionCallableRector extends AbstractRector implements Configur
 {
     public const string ROUTES = 'routes';
 
-    public const string NAMESPACE = 'namespace';
-
-    public const string NAMESPACE_ATTRIBUTE = 'laravel_route_group_namespace';
+    public const string CONTROLLER_NAMESPACE = 'namespace';
 
     private const string DEFAULT_NAMESPACE = 'App\Http\Controllers';
 
@@ -52,6 +52,7 @@ final class RouteActionCallableRector extends AbstractRector implements Configur
         private readonly ReflectionResolver $reflectionResolver,
         private readonly RouterRegisterNodeAnalyzer $routerRegisterNodeAnalyzer,
         private readonly ValueResolver $valueResolver,
+        private readonly ReflectionProvider $reflectionProvider,
     ) {}
 
     public function getRuleDefinition(): RuleDefinition
@@ -76,7 +77,7 @@ Route::group(['namespace' => 'Admin'], function () {
 CODE_SAMPLE
                 ,
                 [
-                    self::NAMESPACE => 'App\Http\Controllers',
+                    self::CONTROLLER_NAMESPACE => 'App\Http\Controllers',
                 ]
             ),
         ]);
@@ -95,47 +96,11 @@ CODE_SAMPLE
      */
     public function refactor(Node $node): MethodCall|StaticCall|null
     {
-        if ($this->routerRegisterNodeAnalyzer->isGroup($node->name)) {
-            if (! isset($node->args[1]) || ! $node->args[1] instanceof Arg) {
-                return null;
-            }
-
-            $namespace = $this->routerRegisterNodeAnalyzer->getGroupNamespace($node);
-
-            $groupNamespace = $node->getAttribute(self::NAMESPACE_ATTRIBUTE);
-
-            // if the route is in a namespace but can't be resolved to a value, don't continue
-            if (! is_string($groupNamespace) && ! is_null($groupNamespace)) {
-                return null;
-            }
-
-            if (is_string($groupNamespace)) {
-                $namespace = $groupNamespace . '\\' . $namespace;
-            }
-
-            $this->traverseNodesWithCallable($node->args[1]->value, function (Node $node) use ($namespace): Node|int|null {
-                if (! $node instanceof MethodCall && ! $node instanceof StaticCall) {
-                    return null;
-                }
-
-                if (
-                    $this->routerRegisterNodeAnalyzer->isRegisterMethodStaticCall($node) ||
-                    $this->routerRegisterNodeAnalyzer->isGroup($node->name)
-                ) {
-                    $node->setAttribute(self::NAMESPACE_ATTRIBUTE, $namespace);
-                }
-
-                return null;
-            });
-
-            return null;
-        }
-
         if (! $this->routerRegisterNodeAnalyzer->isRegisterMethodStaticCall($node)) {
             return null;
         }
 
-        $groupNamespace = $node->getAttribute(self::NAMESPACE_ATTRIBUTE);
+        $groupNamespace = $node->getAttribute(RouteGroupNamespaceNodeVisitor::GROUP_NAMESPACE);
 
         // if the route is in a namespace but can't be resolved to a value, don't continue
         if (! is_string($groupNamespace) && ! is_null($groupNamespace)) {
@@ -165,6 +130,10 @@ CODE_SAMPLE
             return null;
         }
 
+        if (! $this->reflectionProvider->hasClass($segments[0])) {
+            return null;
+        }
+
         $phpMethodReflection = $this->reflectionResolver->resolveMethodReflection($segments[0], $segments[1], $scope);
 
         if (! $phpMethodReflection instanceof MethodReflection) {
@@ -189,7 +158,7 @@ CODE_SAMPLE
                 $argument = new String_($argValue['middleware']);
             } else {
                 // if any of the elements in the middleware array is not a string, return node as is
-                if (array_filter($argValue['middleware'], static fn ($value) => ! is_string($value)) !== []) {
+                if (array_filter($argValue['middleware'], static fn (mixed $value): bool => ! is_string($value)) !== []) {
                     return $node;
                 }
 
@@ -197,7 +166,7 @@ CODE_SAMPLE
                 $middleware = $argValue['middleware'];
 
                 $argument = new Array_(array_map(
-                    static fn ($value) => new ArrayItem(new String_($value)),
+                    static fn (string $value): ArrayItem => new ArrayItem(new String_($value)),
                     $middleware
                 ));
             }
@@ -219,7 +188,7 @@ CODE_SAMPLE
         /** @var array<string, string> $routes */
         $this->routes = $routes;
 
-        $namespace = $configuration[self::NAMESPACE] ?? self::DEFAULT_NAMESPACE;
+        $namespace = $configuration[self::CONTROLLER_NAMESPACE] ?? self::DEFAULT_NAMESPACE;
         Assert::string($namespace);
         $this->namespace = $namespace;
     }

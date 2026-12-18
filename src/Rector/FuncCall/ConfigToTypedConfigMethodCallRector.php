@@ -15,10 +15,10 @@ use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use RectorLaravel\AbstractRector;
 use RectorLaravel\Tests\Rector\FuncCall\ConfigToTypedConfigMethodCallRector\ConfigToTypedConfigMethodCallRectorTest;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 
 /**
  * @see ConfigToTypedConfigMethodCallRectorTest
@@ -28,7 +28,7 @@ final class ConfigToTypedConfigMethodCallRector extends AbstractRector
     public function getRuleDefinition(): RuleDefinition
     {
         return new RuleDefinition(
-            'Refactor config() calls to use type-specific methods when the expected type is known',
+            'Refactor config() calls to use type-specific methods when the expected type is known. Note: unlike the cast, the typed method does not convert the value - it throws InvalidArgumentException when the value has another type, e.g. a string from env(), so such config values need a cast in the config file first',
             [
                 new CodeSample(
                     <<<'CODE_SAMPLE'
@@ -69,7 +69,7 @@ CODE_SAMPLE
 
         $funcCall = $node->expr;
 
-        if (! $this->isName($funcCall->name, 'config')) {
+        if (! $this->isName($funcCall, 'config')) {
             return null;
         }
 

@@ -14,22 +14,30 @@ use PhpParser\Node\Name;
 use PhpParser\Node\Name\FullyQualified;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\ClassMethod;
-use PhpParser\Node\Stmt\Return_;
+use PHPStan\Reflection\ClassReflection;
 use PHPStan\Type\ObjectType;
 use Rector\Php80\NodeAnalyzer\PhpAttributeAnalyzer;
+use Rector\Reflection\ReflectionResolver;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
+use Rector\TypeDeclarationDocblocks\NodeFinder\ReturnNodeFinder;
 use Rector\VersionBonding\Contract\ComposerPackageConstraintInterface;
 use Rector\VersionBonding\ValueObject\ComposerPackageConstraint;
 use RectorLaravel\AbstractRector;
+use RectorLaravel\NodeAnalyzer\ModelAnalyzer;
 use RectorLaravel\Tests\Rector\Class_\CollectedByPropertyToCollectedByAttributeRector\CollectedByPropertyToCollectedByAttributeRectorTest;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 
 /**
  * @see CollectedByPropertyToCollectedByAttributeRectorTest
  */
 final class CollectedByPropertyToCollectedByAttributeRector extends AbstractRector implements ComposerPackageConstraintInterface
 {
-    public function __construct(private readonly PhpAttributeAnalyzer $phpAttributeAnalyzer) {}
+    public function __construct(
+        private readonly PhpAttributeAnalyzer $phpAttributeAnalyzer,
+        private readonly ReturnNodeFinder $returnNodeFinder,
+        private readonly ReflectionResolver $reflectionResolver,
+        private readonly ModelAnalyzer $modelAnalyzer,
+    ) {}
 
     public function provideComposerPackageConstraint(): ComposerPackageConstraint
     {
@@ -98,6 +106,16 @@ CODE_SAMPLE
             return null;
         }
 
+        $classReflection = $this->reflectionResolver->resolveClassReflection($node);
+        if (! $classReflection instanceof ClassReflection) {
+            return null;
+        }
+
+        // the attribute is only read by Model::newCollection(), so it must be what runs once the method is removed
+        if (! $this->modelAnalyzer->isInheritedFromBaseModel($classReflection, 'newCollection')) {
+            return null;
+        }
+
         $value = $this->resolveCollectedByValue($newCollectionMethod);
         if (! $value instanceof ClassConstFetch) {
             return null;
@@ -126,12 +144,12 @@ CODE_SAMPLE
             return null;
         }
 
-        $onlyStmt = $classMethod->stmts[0];
-        if (! $onlyStmt instanceof Return_ || ! $onlyStmt->expr instanceof New_) {
+        $return = $this->returnNodeFinder->findOnlyReturnWithExpr($classMethod);
+        if (! $return?->expr instanceof New_) {
             return null;
         }
 
-        $newClass = $onlyStmt->expr->class;
+        $newClass = $return->expr->class;
         if (! $newClass instanceof Name) {
             return null;
         }

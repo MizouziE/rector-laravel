@@ -23,12 +23,12 @@ use Rector\BetterPhpDocParser\ValueObject\Type\FullyQualifiedIdentifierTypeNode;
 use Rector\Comments\NodeDocBlock\DocBlockUpdater;
 use Rector\NodeTypeResolver\TypeComparator\TypeComparator;
 use Rector\PHPStan\ScopeFetcher;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use Rector\StaticTypeMapper\StaticTypeMapper;
 use RectorLaravel\AbstractRector;
 use RectorLaravel\NodeAnalyzer\ScopeAnalyzer;
 use RectorLaravel\Tests\Rector\ClassMethod\AddGenericBuilderToScopesRector\AddGenericBuilderToScopesRectorTest;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 
 /**
  * @see AddGenericBuilderToScopesRectorTest
@@ -94,12 +94,11 @@ CODE_SAMPLE
         return [ClassMethod::class];
     }
 
+    /**
+     * @param  ClassMethod  $node
+     */
     public function refactor(Node $node): ?Node
     {
-        if (! $node instanceof ClassMethod) {
-            return null;
-        }
-
         $scope = ScopeFetcher::fetch($node);
 
         if ($this->shouldSkipNode($node, $scope)) {
@@ -258,7 +257,7 @@ CODE_SAMPLE
 
     private function areNativeTypeAndPhpDocReturnTypeDifferent(
         ClassMethod $classMethod,
-        Node $methodReturnType,
+        Name $methodReturnType,
         PhpDocInfo $phpDocInfo
     ): bool {
         $returnTagValue = $phpDocInfo->getReturnTagValue();

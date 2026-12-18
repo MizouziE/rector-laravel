@@ -13,11 +13,11 @@ use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Scalar\String_;
 use PHPStan\Type\ObjectType;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use RectorLaravel\AbstractRector;
 use RectorLaravel\NodeAnalyzer\QueryBuilderAnalyzer;
 use RectorLaravel\Tests\Rector\MethodCall\DateWhereClauseToShorthandRector\DateWhereClauseToShorthandRectorTest;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 
 /**
  * @changelog https://github.com/laravel/framework/pull/54408
@@ -103,6 +103,10 @@ CODE_SAMPLE
      */
     public function refactor(Node $node): ?Node
     {
+        if ($node->isFirstClassCallable()) {
+            return null;
+        }
+
         $callName = $this->getName($node->name);
         if (! is_string($callName)) {
             return null;
@@ -196,7 +200,13 @@ CODE_SAMPLE
         return $arg->value->value;
     }
 
-    private function renameAndKeepFirstArgument(MethodCall|StaticCall $node, string $methodName): Node
+    /**
+     * @template TCall of MethodCall|StaticCall
+     *
+     * @param  TCall  $node
+     * @return TCall
+     */
+    private function renameAndKeepFirstArgument(MethodCall|StaticCall $node, string $methodName): MethodCall|StaticCall
     {
         if (! isset($node->args[0])) {
             return $node;

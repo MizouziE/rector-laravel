@@ -17,16 +17,21 @@ use PhpParser\Node\Stmt\Expression;
 use PhpParser\Node\Stmt\If_;
 use PhpParser\NodeVisitor;
 use Rector\NodeTypeResolver\Node\AttributeKey;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use RectorLaravel\AbstractRector;
+use RectorLaravel\NodeAnalyzer\EagerArgumentAnalyzer;
 use RectorLaravel\Tests\Rector\If_\ReportIfRector\ReportIfRectorTest;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 
 /**
  * @see ReportIfRectorTest
  */
 final class ReportIfRector extends AbstractRector
 {
+    public function __construct(
+        private readonly EagerArgumentAnalyzer $eagerArgumentAnalyzer,
+    ) {}
+
     public function getRuleDefinition(): RuleDefinition
     {
         return new RuleDefinition('Change if report to report_if', [
@@ -53,12 +58,11 @@ CODE_SAMPLE
         return [If_::class];
     }
 
+    /**
+     * @param  If_  $node
+     */
     public function refactor(Node $node): ?Node
     {
-        if (! $node instanceof If_) {
-            return null;
-        }
-
         if ($node->else instanceof Else_ || $node->elseifs !== []) {
             return null;
         }
@@ -75,6 +79,10 @@ CODE_SAMPLE
         ) {
             $condition = $node->cond;
             $abortCall = $ifStmts[0]->expr;
+
+            if ($this->eagerArgumentAnalyzer->hasUnsafeArgument($abortCall)) {
+                return null;
+            }
 
             if ($this->exceptionUsesVariablesAssignedByCondition($abortCall, $condition)) {
                 return null;

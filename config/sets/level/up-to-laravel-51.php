@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use Rector\Config\RectorConfig;
 use RectorLaravel\Set\LaravelSetList;
+use RectorLaravel\Set\LevelSetDeprecationNotifier;
 
-return static function (RectorConfig $rectorConfig): void {
-    $rectorConfig->sets([LaravelSetList::LARAVEL_50, LaravelSetList::LARAVEL_51]);
-};
+LevelSetDeprecationNotifier::notify(__FILE__);
+
+return RectorConfig::configure()
+    ->withSets([LaravelSetList::LARAVEL_50, LaravelSetList::LARAVEL_51]);

@@ -4,13 +4,12 @@ namespace RectorLaravel\Rector\FuncCall;
 
 use PhpParser\Node;
 use PhpParser\Node\Expr\FuncCall;
-use PhpParser\Node\Name;
 use PHPStan\Type\ClosureType;
 use PHPStan\Type\MixedType;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use RectorLaravel\AbstractRector;
 use RectorLaravel\Tests\Rector\FuncCall\RemoveRedundantValueCallsRector\RemoveRedundantValueCallsRectorTest;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 
 /**
  * @see RemoveRedundantValueCallsRectorTest
@@ -32,17 +31,12 @@ final class RemoveRedundantValueCallsRector extends AbstractRector
         return [FuncCall::class];
     }
 
+    /**
+     * @param  FuncCall  $node
+     */
     public function refactor(Node $node): ?Node
     {
-        if (! $node instanceof FuncCall) {
-            return null;
-        }
-
-        if (! $node->name instanceof Name) {
-            return null;
-        }
-
-        if (! $this->isName($node->name, 'value')) {
+        if (! $this->isName($node, 'value')) {
             return null;
         }
 

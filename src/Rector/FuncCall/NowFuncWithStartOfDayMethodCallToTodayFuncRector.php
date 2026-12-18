@@ -7,10 +7,11 @@ namespace RectorLaravel\Rector\FuncCall;
 use PhpParser\Node;
 use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\MethodCall;
+use PhpParser\Node\Identifier;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use RectorLaravel\AbstractRector;
 use RectorLaravel\Tests\Rector\FuncCall\NowFuncWithStartOfDayMethodCallToTodayFuncRector\NowFuncWithStartOfDayMethodCallToTodayFuncRectorTest;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 
 /**
  * @see NowFuncWithStartOfDayMethodCallToTodayFuncRectorTest
@@ -42,7 +43,7 @@ CODE_SAMPLE
      */
     public function refactor(Node $node): ?FuncCall
     {
-        if (! $this->isName($node->name, 'startOfDay')) {
+        if (! $node->name instanceof Identifier || ! $this->isName($node->name, 'startOfDay')) {
             return null;
         }
 
@@ -54,6 +55,6 @@ CODE_SAMPLE
             return null;
         }
 
-        return $this->nodeFactory->createFuncCall('today');
+        return $this->nodeFactory->createFuncCall('today', $node->var->args);
     }
 }

@@ -11,11 +11,11 @@ use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Expr\Throw_;
 use PHPStan\Type\ObjectType;
 use Rector\Contract\Rector\ConfigurableRectorInterface;
+use Rector\RuleDoc\CodeSample\ConfiguredCodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use RectorLaravel\AbstractRector;
 use RectorLaravel\Tests\Rector\Coalesce\ApplyDefaultInsteadOfNullCoalesceRector\ApplyDefaultInsteadOfNullCoalesceRectorTest;
 use RectorLaravel\ValueObject\ApplyDefaultInsteadOfNullCoalesce;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\ConfiguredCodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 use Webmozart\Assert\Assert;
 
 /**
@@ -34,14 +34,15 @@ final class ApplyDefaultInsteadOfNullCoalesceRector extends AbstractRector imple
     }
 
     /**
-     * @return ApplyDefaultInsteadOfNullCoalesce[]
+     * @api used in user configuration to extend the default methods
+     *
+     * @return array{ApplyDefaultInsteadOfNullCoalesce, ApplyDefaultInsteadOfNullCoalesce, ApplyDefaultInsteadOfNullCoalesce}
      */
     public static function defaultLaravelMethods(): array
     {
         return [
             new ApplyDefaultInsteadOfNullCoalesce('config'),
             new ApplyDefaultInsteadOfNullCoalesce('env'),
-            new ApplyDefaultInsteadOfNullCoalesce('data_get', argumentPosition: 2),
             new ApplyDefaultInsteadOfNullCoalesce('get', new ObjectType('Illuminate\Support\Env')),
         ];
     }

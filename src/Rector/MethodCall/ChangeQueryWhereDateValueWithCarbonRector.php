@@ -15,10 +15,12 @@ use PhpParser\Node\Scalar\String_;
 use PhpParser\Node\Stmt\Expression;
 use PHPStan\Type\ObjectType;
 use Rector\PhpParser\Node\Value\ValueResolver;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
+use Rector\VersionBonding\Contract\ComposerPackageConstraintInterface;
+use Rector\VersionBonding\ValueObject\ComposerPackageConstraint;
 use RectorLaravel\AbstractRector;
 use RectorLaravel\Tests\Rector\MethodCall\ChangeQueryWhereDateValueWithCarbonRector\ChangeQueryWhereDateValueWithCarbonRectorTest;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 
 /**
  * @changelog https://github.com/laravel/framework/pull/25315
@@ -26,11 +28,16 @@ use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
  *
  * @see ChangeQueryWhereDateValueWithCarbonRectorTest
  */
-final class ChangeQueryWhereDateValueWithCarbonRector extends AbstractRector
+final class ChangeQueryWhereDateValueWithCarbonRector extends AbstractRector implements ComposerPackageConstraintInterface
 {
     public function __construct(
         private readonly ValueResolver $valueResolver,
     ) {}
+
+    public function provideComposerPackageConstraint(): ComposerPackageConstraint
+    {
+        return new ComposerPackageConstraint('laravel/framework', '>=5.7');
+    }
 
     public function getRuleDefinition(): RuleDefinition
     {
@@ -136,10 +143,6 @@ CODE_SAMPLE
 
     private function matchWhereDateThirdArgValue(MethodCall $methodCall): ?Expr
     {
-        if (! $this->isObjectType($methodCall->var, new ObjectType('Illuminate\Database\Query\Builder'))) {
-            return null;
-        }
-
         if (! $this->isName($methodCall->name, 'whereDate')) {
             return null;
         }
@@ -152,6 +155,14 @@ CODE_SAMPLE
             return null;
         }
 
+        if (! $methodCall->args[1] instanceof Arg) {
+            return null;
+        }
+
+        if (! $this->isObjectType($methodCall->var, new ObjectType('Illuminate\Database\Query\Builder'))) {
+            return null;
+        }
+
         $argValue = $methodCall->args[2]->value;
         if (! $this->isObjectType($argValue, new ObjectType('DateTimeInterface'))) {
             return null;
@@ -159,10 +170,6 @@ CODE_SAMPLE
 
         // nothing to change
         if ($this->isCarbonTodayStaticCall($argValue)) {
-            return null;
-        }
-
-        if (! $methodCall->args[1] instanceof Arg) {
             return null;
         }
 

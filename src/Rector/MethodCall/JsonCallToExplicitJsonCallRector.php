@@ -11,10 +11,10 @@ use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Scalar\String_;
 use PHPStan\Type\ObjectType;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use RectorLaravel\AbstractRector;
 use RectorLaravel\Tests\Rector\MethodCall\JsonCallToExplicitJsonCallRector\JsonCallToExplicitJsonCallRectorTest;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 
 /**
  * @see JsonCallToExplicitJsonCallRectorTest
@@ -41,6 +41,9 @@ final class JsonCallToExplicitJsonCallRector extends AbstractRector
         return [MethodCall::class];
     }
 
+    /**
+     * @param  MethodCall  $node
+     */
     public function refactor(Node $node): ?Node
     {
         if ($node instanceof MethodCall) {
@@ -57,14 +60,18 @@ final class JsonCallToExplicitJsonCallRector extends AbstractRector
             return null;
         }
 
+        if ($methodCallName !== 'json') {
+            return null;
+        }
+
+        if ($methodCall->isFirstClassCallable()) {
+            return null;
+        }
+
         if (! $this->isObjectType(
             $methodCall->var,
             new ObjectType('Illuminate\Foundation\Testing\Concerns\MakesHttpRequests')
         )) {
-            return null;
-        }
-
-        if ($methodCallName !== 'json') {
             return null;
         }
 
@@ -141,6 +148,10 @@ final class JsonCallToExplicitJsonCallRector extends AbstractRector
         $secondArg = $methodCallArgs[1]->value;
 
         if (! $secondArg instanceof FuncCall || ! $this->isName($secondArg, 'route')) {
+            return false;
+        }
+
+        if ($secondArg->isFirstClassCallable()) {
             return false;
         }
 

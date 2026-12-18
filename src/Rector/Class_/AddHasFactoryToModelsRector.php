@@ -12,11 +12,12 @@ use PHPStan\Reflection\ClassReflection;
 use PHPStan\Type\ObjectType;
 use Rector\Contract\Rector\ConfigurableRectorInterface;
 use Rector\Reflection\ReflectionResolver;
+use Rector\RuleDoc\CodeSample\ConfiguredCodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use RectorLaravel\AbstractRector;
+use RectorLaravel\NodeAnalyzer\ModelFactoryResolver;
 use RectorLaravel\Tests\Rector\Class_\AddHasFactoryToModelsRector\AddHasFactoryToModelsRectorConfiguredTest;
 use RectorLaravel\Tests\Rector\Class_\AddHasFactoryToModelsRector\AddHasFactoryToModelsRectorTest;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\ConfiguredCodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 use Webmozart\Assert\Assert;
 
 /**
@@ -36,6 +37,7 @@ final class AddHasFactoryToModelsRector extends AbstractRector implements Config
 
     public function __construct(
         private readonly ReflectionResolver $reflectionResolver,
+        private readonly ModelFactoryResolver $modelFactoryResolver,
     ) {}
 
     public function getRuleDefinition(): RuleDefinition
@@ -103,11 +105,28 @@ CODE_SAMPLE, ['App\Models\User']
             return true;
         }
 
+        foreach ($class->getTraitUses() as $traitUse) {
+            foreach ($traitUse->traits as $trait) {
+                if ($this->isName($trait, self::TRAIT_NAME)) {
+                    return true;
+                }
+            }
+        }
+
         $classReflection = $this->reflectionResolver->resolveClassReflection($class);
         if (! $classReflection instanceof ClassReflection) {
             return true;
         }
 
-        return $classReflection->hasTraitUse(self::TRAIT_NAME);
+        if ($classReflection->hasTraitUse(self::TRAIT_NAME)) {
+            return true;
+        }
+
+        // explicitly listed models are trusted, others need an existing factory
+        if ($this->allowList !== []) {
+            return false;
+        }
+
+        return $this->modelFactoryResolver->resolveFactoryClassName($class) === null;
     }
 }

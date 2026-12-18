@@ -9,13 +9,12 @@ use PhpParser\Node\Expr\ArrowFunction;
 use PhpParser\Node\Expr\Closure;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
-use PhpParser\Node\Name;
 use PhpParser\Node\Name\FullyQualified;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use RectorLaravel\AbstractRector;
 use RectorLaravel\NodeAnalyzer\QueryBuilderAnalyzer;
 use RectorLaravel\Tests\Rector\MethodCall\EloquentWhereRelationTypeHintingParameterRector\EloquentWhereRelationTypeHintingParameterRectorTest;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 
 /**
  * @see EloquentWhereRelationTypeHintingParameterRectorTest
@@ -55,11 +54,11 @@ $query->whereHas('posts', function ($query) {
 CODE_SAMPLE
                     ,
                     <<<'CODE_SAMPLE'
-User::whereHas('posts', function (\Illuminate\Contracts\Database\Query\Builder $query) {
+User::whereHas('posts', function (\Illuminate\Contracts\Database\Eloquent\Builder $query) {
     $query->where('is_published', true);
 });
 
-$query->whereHas('posts', function (\Illuminate\Contracts\Database\Query\Builder $query) {
+$query->whereHas('posts', function (\Illuminate\Contracts\Database\Eloquent\Builder $query) {
     $query->where('is_published', true);
 });
 CODE_SAMPLE
@@ -96,7 +95,13 @@ CODE_SAMPLE
         return ($node->getArgs()[$position]->value ?? null) instanceof Closure || ($node->getArgs()[$position]->value ?? null) instanceof ArrowFunction;
     }
 
-    private function changeClosureParamType(MethodCall|StaticCall $node): ?Node
+    /**
+     * @template TCall of MethodCall|StaticCall
+     *
+     * @param  TCall  $node
+     * @return TCall|null
+     */
+    private function changeClosureParamType(MethodCall|StaticCall $node): MethodCall|StaticCall|null
     {
         $position = $this->getPosition($node);
 
@@ -109,24 +114,18 @@ CODE_SAMPLE
 
         $param = $closure->getParams()[0];
 
-        if ($param->type instanceof Name) {
+        if ($param->type !== null) {
             return null;
         }
 
-        $param->type = new FullyQualified('Illuminate\Contracts\Database\Query\Builder');
+        $param->type = new FullyQualified('Illuminate\Contracts\Database\Eloquent\Builder');
 
         return $node;
     }
 
     private function expectedObjectTypeAndMethodCall(MethodCall|StaticCall $node): bool
     {
-        foreach (self::METHODS as $method) {
-            if ($this->queryBuilderAnalyzer->isMatchingCall($node, $method)) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any(self::METHODS, fn (string $method): bool => $this->queryBuilderAnalyzer->isMatchingCall($node, $method));
     }
 
     private function getPosition(MethodCall|StaticCall $node): int

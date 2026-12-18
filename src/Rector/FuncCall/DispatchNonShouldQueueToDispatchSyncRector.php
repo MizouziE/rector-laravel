@@ -4,27 +4,32 @@ namespace RectorLaravel\Rector\FuncCall;
 
 use PhpParser\Node;
 use PhpParser\Node\Arg;
+use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\ArrowFunction;
 use PhpParser\Node\Expr\Closure;
 use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\MethodCall;
+use PhpParser\Node\Expr\New_;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
+use PhpParser\Node\Stmt\Expression;
 use PHPStan\Broker\ClassNotFoundException;
 use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Type\ClosureType;
 use PHPStan\Type\ObjectType;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use Rector\StaticTypeMapper\ValueObject\Type\AliasedObjectType;
+use Rector\VersionBonding\Contract\ComposerPackageConstraintInterface;
+use Rector\VersionBonding\ValueObject\ComposerPackageConstraint;
 use RectorLaravel\AbstractRector;
 use RectorLaravel\Tests\Rector\FuncCall\DispatchNonShouldQueueToDispatchSyncRector\DispatchNonShouldQueueToDispatchSyncRectorTest;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 
 /**
  * @see DispatchNonShouldQueueToDispatchSyncRectorTest
  */
-final class DispatchNonShouldQueueToDispatchSyncRector extends AbstractRector
+final class DispatchNonShouldQueueToDispatchSyncRector extends AbstractRector implements ComposerPackageConstraintInterface
 {
     private const string SHOULD_QUEUE_INTERFACE = 'Illuminate\Contracts\Queue\ShouldQueue';
 
@@ -35,6 +40,11 @@ final class DispatchNonShouldQueueToDispatchSyncRector extends AbstractRector
     private const string DISPATCHABLE_TRAIT = 'Illuminate\Foundation\Bus\Dispatchable';
 
     public function __construct(private readonly ReflectionProvider $reflectionProvider) {}
+
+    public function provideComposerPackageConstraint(): ComposerPackageConstraint
+    {
+        return new ComposerPackageConstraint('laravel/framework', '>=10.0');
+    }
 
     public function getRuleDefinition(): RuleDefinition
     {
@@ -60,76 +70,103 @@ CODE_SAMPLE
 
     public function getNodeTypes(): array
     {
-        return [FuncCall::class, MethodCall::class, StaticCall::class];
+        return [Expression::class];
     }
 
     /**
-     * @param  FuncCall|MethodCall|StaticCall  $node
+     * Only standalone statements are changed, as dispatch_sync() returns the handler result, not PendingDispatch
+     *
+     * @param  Expression  $node
      */
-    public function refactor(Node $node): FuncCall|MethodCall|StaticCall|null
+    public function refactor(Node $node): ?Expression
     {
-        if (
-            $this->isName($node->name, 'dispatch') &&
-            count($node->args) === 1
-        ) {
-            if (
-                $node instanceof MethodCall &&
-                ! $this->isDispatchablesCall($node) &&
-                ! $this->isCallOnDispatcherContract($node)
-            ) {
-                return null;
-            }
+        $call = $node->expr;
 
-            if (
-                $node instanceof StaticCall
-                && ! $this->isCallOnBusFacade($node)
-            ) {
-                return null;
-            }
-
-            $newNode = $this->processCall($node);
-
-            if ($newNode !== null) {
-                return $newNode;
-            }
+        if (! $call instanceof FuncCall && ! $call instanceof MethodCall && ! $call instanceof StaticCall) {
+            return null;
         }
 
-        return null;
+        if (! $this->isDispatchCall($call) || count($call->args) !== 1) {
+            return null;
+        }
+
+        if (
+            $call instanceof MethodCall &&
+            ! $this->isDispatchablesCall($call) &&
+            ! $this->isCallOnDispatcherContract($call)
+        ) {
+            return null;
+        }
+
+        if ($call instanceof StaticCall && ! $this->isCallOnBusFacade($call)) {
+            return null;
+        }
+
+        if (! $this->processCall($call)) {
+            return null;
+        }
+
+        return $node;
     }
 
-    private function processCall(FuncCall|MethodCall|StaticCall $call): FuncCall|MethodCall|StaticCall|null
+    private function isDispatchCall(FuncCall|MethodCall|StaticCall $call): bool
+    {
+        if ($call instanceof FuncCall) {
+            return $this->isName($call, 'dispatch');
+        }
+
+        return $call->name instanceof Identifier && $this->isName($call->name, 'dispatch');
+    }
+
+    private function processCall(FuncCall|MethodCall|StaticCall $call): bool
     {
         if (! $call->args[0] instanceof Arg) {
-            return null;
+            return false;
         }
 
-        $objectType = new ObjectType(self::SHOULD_QUEUE_INTERFACE);
-        $argumentType = $this->getType($call->args[0]->value);
+        $argument = $call->args[0]->value;
 
-        if (
-            $argumentType->isSuperTypeOf($objectType)->yes() ||
-            $this->isObjectType($call->args[0]->value, $objectType) ||
-            $argumentType instanceof AliasedObjectType && $this->isSubclassOfShouldQueueInterface($argumentType)
-        ) {
-            return null;
-        }
-
-        // Queued closures can only be dispatched from the helper
-        if (
-            (! $call instanceof StaticCall || ! $this->isCallOnBusFacade($call)) && (
-                $this->getType(
-                    $call->args[0]->value,
-                ) instanceof ClosureType ||
-                $call->args[0]->value instanceof Closure ||
-                $call->args[0]->value instanceof ArrowFunction
-            )
-        ) {
-            return null;
+        if ($argument instanceof Closure || $argument instanceof ArrowFunction || $this->getType($argument) instanceof ClosureType) {
+            // Queued closures can only be dispatched from the helper
+            if (! $call instanceof StaticCall) {
+                return false;
+            }
+        } elseif (! $this->isProvablyNotShouldQueue($argument)) {
+            return false;
         }
 
         $call->name = $call instanceof FuncCall ? new Name('dispatch_sync') : new Identifier('dispatchSync');
 
-        return $call;
+        return true;
+    }
+
+    private function isProvablyNotShouldQueue(Expr $expr): bool
+    {
+        // `new static()` resolves to a non-existing "static" class, so resolve the class name instead
+        $type = $expr instanceof New_ && $expr->class instanceof Name && $expr->class->isSpecialClassName()
+            ? $this->getType($expr->class)
+            : $this->getType($expr);
+
+        $classNames = $type instanceof AliasedObjectType
+            ? [$type->getFullyQualifiedName()]
+            : $type->getObjectClassNames();
+
+        // mixed, unions with non-objects or plain "object" cannot be proven
+        if ($classNames === [] || ! $type->isObject()->yes()) {
+            return false;
+        }
+
+        foreach ($classNames as $className) {
+            if (! $this->reflectionProvider->hasClass($className)) {
+                return false;
+            }
+
+            if ($this->reflectionProvider->getClass($className)->implementsInterface(self::SHOULD_QUEUE_INTERFACE)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function isDispatchablesCall(MethodCall $methodCall): bool
@@ -158,19 +195,6 @@ CODE_SAMPLE
         }
 
         return false;
-    }
-
-    private function isSubclassOfShouldQueueInterface(AliasedObjectType $aliasedObjectType): bool
-    {
-        try {
-            $reflection = $this->reflectionProvider->getClass(
-                $aliasedObjectType->getFullyQualifiedName(),
-            );
-        } catch (ClassNotFoundException) {
-            return false;
-        }
-
-        return $reflection->isSubclassOfClass($this->reflectionProvider->getClass(self::SHOULD_QUEUE_INTERFACE));
     }
 
     private function isCallOnBusFacade(StaticCall $staticCall): bool

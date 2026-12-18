@@ -37,6 +37,14 @@ jobs:
                         name: 'Structarmed'
                         run: composer structarmed
 
+                    -
+                        name: 'Class Leak'
+                        run: composer class-leak
+
+                    -
+                        name: 'Dependency Analyser'
+                        run: composer dependency-analyser
+
         name: ${{ matrix.actions.name }}
 
         steps:
@@ -44,7 +52,7 @@ jobs:
 
             -   uses: shivammathur/setup-php@v2
                 with:
-                    php-version: 8.3
+                    php-version: 8.4
                     coverage: none
 
             -   uses: ramsey/composer-install@v4

@@ -12,11 +12,11 @@ use PhpParser\Node\Expr\Variable;
 use PHPStan\Analyser\Scope;
 use PHPStan\Type\ObjectType;
 use Rector\PHPStan\ScopeFetcher;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\Exception\PoorDocumentationException;
+use Rector\RuleDoc\RuleDefinition;
 use RectorLaravel\AbstractRector;
 use RectorLaravel\Tests\Rector\StaticCall\CarbonSetTestNowToTravelToRector\CarbonSetTestNowToTravelToRectorTest;
-use Symplify\RuleDocGenerator\Exception\PoorDocumentationException;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 
 /**
  * @see CarbonSetTestNowToTravelToRectorTest
@@ -72,12 +72,11 @@ CODE_SAMPLE
         return [StaticCall::class];
     }
 
+    /**
+     * @param  StaticCall  $node
+     */
     public function refactor(Node $node): ?MethodCall
     {
-        if (! $node instanceof StaticCall) {
-            return null;
-        }
-
         $scope = ScopeFetcher::fetch($node);
 
         if (! $this->isInLaravelTestCaseScope($scope)) {
@@ -105,6 +104,12 @@ CODE_SAMPLE
 
     private function isInLaravelTestCaseScope(Scope $scope): bool
     {
+        // Static methods (e.g. data providers) and static closures have no `$this` to call
+        // `travelTo()` on, so rewriting there would produce a fatal error.
+        if (! $scope->hasVariableType('this')->yes()) {
+            return false;
+        }
+
         if ($scope->isInClass()) {
             return $scope->getClassReflection()->is(self::TEST_CASE_CLASS);
         }

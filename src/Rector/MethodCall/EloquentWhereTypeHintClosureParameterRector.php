@@ -9,14 +9,13 @@ use PhpParser\Node\Expr\ArrowFunction;
 use PhpParser\Node\Expr\Closure;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
-use PhpParser\Node\Name;
 use PhpParser\Node\Name\FullyQualified;
 use PHPStan\Type\ObjectType;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use RectorLaravel\AbstractRector;
 use RectorLaravel\NodeAnalyzer\QueryBuilderAnalyzer;
 use RectorLaravel\Tests\Rector\MethodCall\EloquentWhereTypeHintClosureParameterRector\EloquentWhereTypeHintClosureParameterRectorTest;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 
 /**
  * @see EloquentWhereTypeHintClosureParameterRectorTest
@@ -92,7 +91,13 @@ CODE_SAMPLE
         return ($node->getArgs()[0]->value ?? null) instanceof Closure || ($node->getArgs()[0]->value ?? null) instanceof ArrowFunction;
     }
 
-    private function changeClosureParamType(MethodCall|StaticCall $node): ?Node
+    /**
+     * @template TCall of MethodCall|StaticCall
+     *
+     * @param  TCall  $node
+     * @return TCall|null
+     */
+    private function changeClosureParamType(MethodCall|StaticCall $node): MethodCall|StaticCall|null
     {
         /** @var ArrowFunction|Closure $closure */
         $closure = $node->getArgs()[0]
@@ -104,7 +109,7 @@ CODE_SAMPLE
 
         $param = $closure->getParams()[0];
 
-        if ($param->type instanceof Name) {
+        if ($param->type !== null) {
             return null;
         }
 
@@ -112,7 +117,10 @@ CODE_SAMPLE
             ? $node->var
             : $node->class;
 
-        $type = $this->isObjectType($classOrVar, new ObjectType('Illuminate\Database\Eloquent\Model'))
+        $isEloquent = $this->isObjectType($classOrVar, new ObjectType('Illuminate\Database\Eloquent\Model'))
+            || $this->isObjectType($classOrVar, new ObjectType('Illuminate\Contracts\Database\Eloquent\Builder'));
+
+        $type = $isEloquent
             ? 'Illuminate\Contracts\Database\Eloquent\Builder'
             : 'Illuminate\Contracts\Database\Query\Builder';
 

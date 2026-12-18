@@ -18,10 +18,10 @@ use PHPStan\Reflection\ClassReflection;
 use PHPStan\Type\ObjectType;
 use Rector\PHPStan\ScopeFetcher;
 use Rector\Reflection\ReflectionResolver;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use RectorLaravel\AbstractRector;
 use RectorLaravel\Tests\Rector\StaticCall\RequestStaticValidateToInjectRector\RequestStaticValidateToInjectRectorTest;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 
 /**
  * @changelog https://github.com/laravel/framework/pull/27276
@@ -83,12 +83,16 @@ CODE_SAMPLE
         return [ClassMethod::class];
     }
 
+    /**
+     * @param  ClassMethod  $node
+     */
     public function refactor(Node $node): ?Node
     {
         $scope = ScopeFetcher::fetch($node);
+        $hasChanged = false;
 
         /** @var ClassMethod $node */
-        $this->traverseNodesWithCallable((array) $node->stmts, function (Node $subNode) use ($node, $scope): ?Node {
+        $this->traverseNodesWithCallable((array) $node->stmts, function (Node $subNode) use ($node, $scope, &$hasChanged): ?Node {
             if (! $subNode instanceof StaticCall && ! $subNode instanceof FuncCall) {
                 return null;
             }
@@ -97,6 +101,7 @@ CODE_SAMPLE
                 return null;
             }
 
+            $hasChanged = true;
             $requestParam = $this->addRequestParameterIfMissing($node, new ObjectType('Illuminate\Http\Request'));
 
             $methodName = $this->getName($subNode->name);
@@ -116,6 +121,10 @@ CODE_SAMPLE
             return new MethodCall($requestParam->var, new Identifier($methodName), $subNode->args);
         });
 
+        if ($hasChanged) {
+            return $node;
+        }
+
         return null;
     }
 
@@ -127,8 +136,14 @@ CODE_SAMPLE
             return true;
         }
 
+        // test methods cannot receive injected parameters
+        if ($classReflection->is('PHPUnit\Framework\TestCase')) {
+            return true;
+        }
+
         if ($node instanceof StaticCall) {
-            return ! $this->nodeTypeResolver->isObjectTypes($node->class, $this->requestObjectTypes);
+            return ! $this->nodeTypeResolver->isObjectTypes($node->class, $this->requestObjectTypes)
+                || ! $this->isName($node->name, 'validate');
         }
 
         $classMethodReflection = $this->reflectionResolver->resolveMethodReflectionFromClassMethod(

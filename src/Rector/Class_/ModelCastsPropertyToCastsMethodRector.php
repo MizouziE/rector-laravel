@@ -14,15 +14,18 @@ use PHPStan\PhpDocParser\Ast\PhpDoc\VarTagValueNode;
 use PHPStan\Type\ObjectType;
 use Rector\BetterPhpDocParser\PhpDocInfo\PhpDocInfoFactory;
 use Rector\Comments\NodeDocBlock\DocBlockUpdater;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
+use Rector\VersionBonding\Contract\ComposerPackageConstraintInterface;
+use Rector\VersionBonding\ValueObject\ComposerPackageConstraint;
 use RectorLaravel\AbstractRector;
 use RectorLaravel\Tests\Rector\Class_\ModelCastsPropertyToCastsMethodRector\ModelCastsPropertyToCastsMethodRectorTest;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 
 /**
+ * @see https://github.com/laravel/framework/pull/47237
  * @see ModelCastsPropertyToCastsMethodRectorTest
  */
-final class ModelCastsPropertyToCastsMethodRector extends AbstractRector
+final class ModelCastsPropertyToCastsMethodRector extends AbstractRector implements ComposerPackageConstraintInterface
 {
     public function __construct(
         protected BuilderFactory $builderFactory,
@@ -30,9 +33,14 @@ final class ModelCastsPropertyToCastsMethodRector extends AbstractRector
         protected DocBlockUpdater $docBlockUpdater,
     ) {}
 
+    public function provideComposerPackageConstraint(): ComposerPackageConstraint
+    {
+        return new ComposerPackageConstraint('laravel/framework', '>=11.0');
+    }
+
     public function getRuleDefinition(): RuleDefinition
     {
-        return new RuleDefinition('Refactor Model $casts property with casts() method', [
+        return new RuleDefinition('Refactor Model $casts property with casts() method. Note: casts() is merged in the model constructor, so partial mocks that skip it, e.g. Mockery::mock(Model::class)->makePartial(), lose these casts and need to be updated manually', [
             new CodeSample(
                 <<<'CODE_SAMPLE'
 use Illuminate\Database\Eloquent\Model;

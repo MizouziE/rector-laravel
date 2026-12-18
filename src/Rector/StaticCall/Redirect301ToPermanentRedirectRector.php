@@ -10,17 +10,19 @@ use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Identifier;
 use PHPStan\Type\ObjectType;
 use Rector\PhpParser\Node\Value\ValueResolver;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
+use Rector\VersionBonding\Contract\ComposerPackageConstraintInterface;
+use Rector\VersionBonding\ValueObject\ComposerPackageConstraint;
 use RectorLaravel\AbstractRector;
 use RectorLaravel\Tests\Rector\StaticCall\Redirect301ToPermanentRedirectRector\Redirect301ToPermanentRedirectRectorTest;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 
 /**
  * @changelog https://laravel.com/docs/5.7/upgrade
  *
  * @see Redirect301ToPermanentRedirectRectorTest
  */
-final class Redirect301ToPermanentRedirectRector extends AbstractRector
+final class Redirect301ToPermanentRedirectRector extends AbstractRector implements ComposerPackageConstraintInterface
 {
     /**
      * @var ObjectType[]
@@ -34,6 +36,11 @@ final class Redirect301ToPermanentRedirectRector extends AbstractRector
             new ObjectType('Illuminate\Support\Facades\Route'),
             new ObjectType('Illuminate\Routing\Route'),
         ];
+    }
+
+    public function provideComposerPackageConstraint(): ComposerPackageConstraint
+    {
+        return new ComposerPackageConstraint('laravel/framework', '>=5.7');
     }
 
     public function getRuleDefinition(): RuleDefinition
@@ -79,7 +86,11 @@ CODE_SAMPLE
      */
     public function refactor(Node $node): ?Node
     {
-        if (! $this->nodeTypeResolver->isObjectTypes($node->class, $this->routerObjectTypes)) {
+        if (! $this->isName($node->name, 'redirect')) {
+            return null;
+        }
+
+        if ($node->isFirstClassCallable()) {
             return null;
         }
 
@@ -88,6 +99,10 @@ CODE_SAMPLE
         }
 
         if (! $node->args[2] instanceof Arg) {
+            return null;
+        }
+
+        if (! $this->nodeTypeResolver->isObjectTypes($node->class, $this->routerObjectTypes)) {
             return null;
         }
 

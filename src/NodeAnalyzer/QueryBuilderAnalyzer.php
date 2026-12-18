@@ -1,20 +1,20 @@
 <?php
 
+declare(strict_types=1);
+
 namespace RectorLaravel\NodeAnalyzer;
 
-use Illuminate\Database\Eloquent\Builder;
-use InvalidArgumentException;
-use PhpParser\Node;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
-use PHPStan\Analyser\Scope;
-use PHPStan\Reflection\ClassReflection;
 use PHPStan\Type\ObjectType;
-use PHPStan\Type\Type;
 use Rector\Exception\ShouldNotHappenException;
 use Rector\NodeNameResolver\NodeNameResolver;
 use Rector\NodeTypeResolver\NodeTypeResolver;
+use RectorLaravel\Tests\NodeAnalyzer\QueryBuilderAnalyzerTest;
 
+/**
+ * @see QueryBuilderAnalyzerTest
+ */
 final readonly class QueryBuilderAnalyzer
 {
     public function __construct(
@@ -24,17 +24,12 @@ final readonly class QueryBuilderAnalyzer
 
     protected static function modelType(): ObjectType
     {
-        return new ObjectType('Illuminate\Database\Eloquent\Model');
+        return new ObjectType('Illuminate\\Database\\Eloquent\\Model');
     }
 
     protected static function queryBuilderType(): ObjectType
     {
-        return new ObjectType('Illuminate\Contracts\Database\Query\Builder');
-    }
-
-    protected static function eloquentQueryBuilderType(): ObjectType
-    {
-        return new ObjectType('Illuminate\Database\Eloquent\Builder');
+        return new ObjectType('Illuminate\\Contracts\\Database\\Query\\Builder');
     }
 
     /**
@@ -77,60 +72,11 @@ final readonly class QueryBuilderAnalyzer
             return false;
         }
 
-        /** @phpstan-ignore method.notFound */
-        $reflectionClass = $classType->getClassReflection();
-
-        /** @phpstan-ignore phpstanApi.instanceofAssumption */
-        if (! $reflectionClass instanceof ClassReflection) {
+        $classReflections = $classType->getObjectClassReflections();
+        if (count($classReflections) !== 1) {
             return false;
         }
 
-        return ! $reflectionClass->hasNativeMethod($methodName);
-    }
-
-    /**
-     * Resolve the Model being used by an instance of an Eloquent Query Builder
-     *
-     * @return ObjectType|null
-     *
-     * @throws \PHPStan\ShouldNotHappenException
-     */
-    public function resolveQueryBuilderModel(Type $objectType, Scope $scope): ?Type
-    {
-        if (self::queryBuilderType()->isSuperTypeOf($objectType)->no()) {
-            throw new InvalidArgumentException('Object type must be an Eloquent query builder.');
-        }
-
-        $extendedPropertyReflection = $objectType->getInstanceProperty('model', $scope);
-        $modelType = $extendedPropertyReflection->getReadableType();
-
-        if (self::modelType()->isSuperTypeOf($modelType)->no()) {
-            return null;
-        }
-
-        /** @phpstan-ignore return.type */
-        return $modelType;
-    }
-
-    /**
-     * Determine if a node is an Eloquent Query Builder for a particular Eloquent Model
-     *
-     * @throws \PHPStan\ShouldNotHappenException
-     * @throws ShouldNotHappenException
-     */
-    public function isQueryUsingModel(Node $node, ObjectType $objectType): bool
-    {
-        $classType = $this->nodeTypeResolver->getType($node);
-
-        if (self::eloquentQueryBuilderType()->isSuperTypeOf($classType)->no()) {
-            return false;
-        }
-        $type = $classType->getTemplateType(Builder::class, 'TModel');
-        if (self::modelType()->isSuperTypeOf($type)->no()) {
-            return false;
-        }
-
-        /** @phpstan-ignore method.notFound */
-        return $type->getClassName() === $objectType->getClassName();
+        return ! $classReflections[0]->hasNativeMethod($methodName);
     }
 }

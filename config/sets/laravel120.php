@@ -4,22 +4,26 @@ declare(strict_types=1);
 
 use Rector\Config\RectorConfig;
 use Rector\Renaming\Rector\MethodCall\RenameMethodRector;
+use Rector\Renaming\Rector\Name\RenameClassRector;
 use Rector\Renaming\ValueObject\MethodCallRename;
 use RectorLaravel\Rector\ClassMethod\ScopeNamedClassMethodToScopeAttributedClassMethodRector;
 use RectorLaravel\Rector\MethodCall\ContainerBindConcreteWithClosureOnlyRector;
 
 // see https://laravel.com/docs/12.x/upgrade
-return static function (RectorConfig $rectorConfig): void {
-    $rectorConfig->import(__DIR__ . '/../config.php');
-
-    // https://github.com/laravel/framework/pull/54628
-    $rectorConfig->rule(ContainerBindConcreteWithClosureOnlyRector::class);
-    // https://github.com/laravel/framework/pull/54450
-    $rectorConfig->rule(ScopeNamedClassMethodToScopeAttributedClassMethodRector::class);
-
+return RectorConfig::configure()
+    ->withSets([__DIR__ . '/../config.php'])
+    ->withRules([
+        // https://github.com/laravel/framework/pull/54628
+        ContainerBindConcreteWithClosureOnlyRector::class,
+        // https://github.com/laravel/framework/pull/54450
+        ScopeNamedClassMethodToScopeAttributedClassMethodRector::class,
+    ])
     // https://github.com/laravel/framework/pull/58635
-    $rectorConfig->ruleWithConfiguration(RenameMethodRector::class, [
+    ->withConfiguredRule(RenameMethodRector::class, [
         new MethodCallRename('Illuminate\Http\Request', 'get', 'input'),
         new MethodCallRename('Illuminate\Support\Facades\Request', 'get', 'input'),
+    ])
+    // https://github.com/laravel/framework/pull/52433
+    ->withConfiguredRule(RenameClassRector::class, [
+        'Illuminate\Database\Eloquent\Concerns\HasVersion7Uuids' => 'Illuminate\Database\Eloquent\Concerns\HasUuids',
     ]);
-};

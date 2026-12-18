@@ -21,7 +21,7 @@ final class RandomEnumContextNodeVisitor extends NodeVisitorAbstract implements 
         private readonly NodeNameResolver $nodeNameResolver
     ) {}
 
-    public function enterNode(Node $node)
+    public function enterNode(Node $node): null
     {
         if (! $node instanceof MethodCall) {
             return null;
@@ -31,7 +31,7 @@ final class RandomEnumContextNodeVisitor extends NodeVisitorAbstract implements 
         // see https://github.com/spatie/laravel-enum#faker-provider
         if ($this->nodeNameResolver->isName($node->name, 'randomEnum')) {
             $node->setAttribute(self::IS_IN_RANDOM_ENUM, true);
-            SimpleCallableNodeTraverser::traverseNodesWithCallable($node, function (Node $subNode) {
+            SimpleCallableNodeTraverser::traverseNodesWithCallable($node, static function (Node $subNode): PropertyFetch|InterpolatedString|null {
                 if (! $subNode instanceof PropertyFetch && ! $subNode instanceof InterpolatedString) {
                     return null;
                 }

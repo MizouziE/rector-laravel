@@ -10,18 +10,20 @@ use PhpParser\Node\Stmt\Expression;
 use PHPStan\Reflection\ClassReflection;
 use PHPStan\Reflection\ReflectionProvider;
 use Rector\Reflection\ReflectionResolver;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
+use Rector\VersionBonding\Contract\ComposerPackageConstraintInterface;
+use Rector\VersionBonding\ValueObject\ComposerPackageConstraint;
 use RectorLaravel\AbstractRector;
 use RectorLaravel\NodeAnalyzer\StaticCallAnalyzer;
 use RectorLaravel\Tests\Rector\ClassMethod\AddParentRegisterToEventServiceProviderRector\AddParentRegisterToEventServiceProviderRectorTest;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 
 /**
  * @changelog https://laravel.com/docs/8.x/upgrade#the-event-service-provider-class
  *
  * @see AddParentRegisterToEventServiceProviderRectorTest
  */
-final class AddParentRegisterToEventServiceProviderRector extends AbstractRector
+final class AddParentRegisterToEventServiceProviderRector extends AbstractRector implements ComposerPackageConstraintInterface
 {
     private const string REGISTER = 'register';
 
@@ -30,6 +32,11 @@ final class AddParentRegisterToEventServiceProviderRector extends AbstractRector
         private readonly ReflectionResolver $reflectionResolver,
         private readonly ReflectionProvider $reflectionProvider,
     ) {}
+
+    public function provideComposerPackageConstraint(): ComposerPackageConstraint
+    {
+        return new ComposerPackageConstraint('laravel/framework', '>=8.0');
+    }
 
     public function getRuleDefinition(): RuleDefinition
     {

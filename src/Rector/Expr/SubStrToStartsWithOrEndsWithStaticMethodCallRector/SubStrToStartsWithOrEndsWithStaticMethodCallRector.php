@@ -11,10 +11,10 @@ use PhpParser\Node\Expr\BinaryOp\Identical;
 use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\StaticCall;
 use Rector\PhpParser\Node\Value\ValueResolver;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use RectorLaravel\AbstractRector;
 use RectorLaravel\Tests\Rector\Expr\SubStrToStartsWithOrEndsWithStaticMethodCallRector\SubStrToStartsWithOrEndsWithStaticMethodCallRectorTest;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 
 /**
  * @see SubStrToStartsWithOrEndsWithStaticMethodCallRectorTest
@@ -61,7 +61,7 @@ CODE_SAMPLE
 
         /** @var FuncCall|null $functionCall */
         $functionCall = array_values(
-            array_filter([$node->left, $node->right], fn ($node) => $node instanceof FuncCall && $this->isName(
+            array_filter([$node->left, $node->right], fn (Expr $node): bool => $node instanceof FuncCall && $this->isName(
                 $node,
                 'substr'
             ))
@@ -73,7 +73,7 @@ CODE_SAMPLE
 
         /** @var Expr $otherNode */
         $otherNode = array_values(
-            array_filter([$node->left, $node->right], static fn ($node) => $node !== $functionCall)
+            array_filter([$node->left, $node->right], static fn (Expr $node): bool => $node !== $functionCall)
         )[0] ?? null;
 
         // get the function call second argument value

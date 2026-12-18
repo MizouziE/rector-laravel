@@ -33,4 +33,41 @@ class Builder extends QueryBuilder implements \Illuminate\Contracts\Database\Elo
     public function publicMethodBelongsToEloquentQueryBuilder(): void {}
 
     public function excludablePublicMethodBelongsToEloquentQueryBuilder(): void {}
+
+    /**
+     * @return $this
+     */
+    public function where($column, $operator = null, $value = null, $boolean = 'and'): static
+    {
+        return $this;
+    }
+
+    /**
+     * @return $this
+     */
+    public function whereNot($column, $operator = null, $value = null, $boolean = 'and'): static
+    {
+        return $this;
+    }
+
+    /**
+     * @return $this
+     */
+    public function whereIn($column, $values, $boolean = 'and', $not = false): static
+    {
+        return $this;
+    }
+
+    /**
+     * @return $this
+     */
+    public function whereNotIn($column, $values, $boolean = 'and'): static
+    {
+        return $this;
+    }
+
+    public function toBase(): QueryBuilder
+    {
+        return new QueryBuilder;
+    }
 }

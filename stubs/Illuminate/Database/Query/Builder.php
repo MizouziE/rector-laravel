@@ -40,6 +40,38 @@ class Builder implements \Illuminate\Contracts\Database\Query\Builder
      */
     public function whereNull($columns, $boolean = 'and', $not = false) {}
 
+    /**
+     * @return $this
+     */
+    public function where($column, $operator = null, $value = null, $boolean = 'and'): static
+    {
+        return $this;
+    }
+
+    /**
+     * @return $this
+     */
+    public function whereNot($column, $operator = null, $value = null, $boolean = 'and'): static
+    {
+        return $this;
+    }
+
+    /**
+     * @return $this
+     */
+    public function whereIn($column, $values, $boolean = 'and', $not = false): static
+    {
+        return $this;
+    }
+
+    /**
+     * @return $this
+     */
+    public function whereNotIn($column, $values, $boolean = 'and'): static
+    {
+        return $this;
+    }
+
     protected function protectedMethodBelongsToQueryBuilder(): void {}
 
     private function privateMethodBelongsToQueryBuilder(): void {}

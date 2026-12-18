@@ -11,11 +11,11 @@ use PhpParser\Node\Expr\BinaryOp\Mul;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Scalar\Int_;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use RectorLaravel\AbstractRector;
 use RectorLaravel\Tests\Rector\StaticCall\MinutesToSecondsInCacheRector\MinutesToSecondsInCacheRectorTest;
 use RectorLaravel\ValueObject\TypeToTimeMethodAndPosition;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 
 /**
  * @changelog https://github.com/laravel/framework/pull/27276
@@ -98,6 +98,10 @@ CODE_SAMPLE
      */
     public function refactor(Node $node): ?Node
     {
+        if ($node->isFirstClassCallable()) {
+            return null;
+        }
+
         foreach ($this->typeToTimeMethodsAndPositions as $typeToTimeMethodAndPosition) {
             if (! $this->isObjectType(
                 $node instanceof MethodCall ? $node->var : $node->class,
@@ -123,9 +127,15 @@ CODE_SAMPLE
             return $this->processArgumentOnPosition($node, $argValue, $typeToTimeMethodAndPosition->getPosition());
         }
 
-        return $node;
+        return null;
     }
 
+    /**
+     * @template TCall of StaticCall|MethodCall
+     *
+     * @param  TCall  $node
+     * @return TCall|null
+     */
     private function processArgumentOnPosition(
         StaticCall|MethodCall $node,
         Expr $argExpr,

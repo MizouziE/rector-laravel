@@ -8,31 +8,26 @@ use PhpParser\Node;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\ArrayDimFetch;
-use PhpParser\Node\Expr\AssignOp;
 use PhpParser\Node\Expr\BinaryOp\Coalesce;
-use PhpParser\Node\Expr\Empty_;
-use PhpParser\Node\Expr\Isset_;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Expr\Throw_;
 use PhpParser\Node\Name\FullyQualified;
 use PhpParser\Node\Scalar;
 use PhpParser\Node\Scalar\String_;
-use PhpParser\Node\Stmt\Unset_;
-use PhpParser\NodeVisitor;
 use Rector\NodeTypeResolver\Node\AttributeKey;
 use Rector\PHPStan\ScopeFetcher;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use RectorLaravel\AbstractRector;
+use RectorLaravel\NodeVisitor\ArrayDimFetchContextNodeVisitor;
+use RectorLaravel\NodeVisitor\ArrGetSkipNodeVisitor;
 use RectorLaravel\Tests\Rector\ArrayDimFetch\ArrayToArrGetRector\ArrayToArrGetRectorTest;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 
 /**
  * @see ArrayToArrGetRectorTest
  */
 final class ArrayToArrGetRector extends AbstractRector
 {
-    private const string HAS_ARRAY_DIM_FETCH = 'has_array_dim_fetch';
-
     public function getRuleDefinition(): RuleDefinition
     {
         return new RuleDefinition(
@@ -72,35 +67,28 @@ CODE_SAMPLE
         return [
             ArrayDimFetch::class,
             Coalesce::class,
-            Isset_::class,
-            Empty_::class,
-            AssignOp::class,
-            Unset_::class,
         ];
     }
 
     /**
-     * @param  ArrayDimFetch|Coalesce|Isset_|Empty_|AssignOp|Unset_  $node
+     * @param  ArrayDimFetch|Coalesce  $node
      */
     public function refactor(Node $node): ?StaticCall
     {
-        if ($node->getAttribute(self::HAS_ARRAY_DIM_FETCH) === true) {
-            return null;
-        }
-
         if ($node instanceof Coalesce) {
             return $this->refactorCoalesce($node);
         }
 
-        if (! $node instanceof ArrayDimFetch) {
-            if ($this->containsArrayDimFetch($node)) {
-                $this->markArrayDimFetchNodes($node);
-            }
-
+        if ($node->getAttribute(ArrGetSkipNodeVisitor::SKIP_ARR_GET) === true) {
             return null;
         }
 
         if ($node->getAttribute(AttributeKey::IS_BEING_ASSIGNED) === true) {
+            return null;
+        }
+
+        // skip contexts that require a variable, e.g. $array['key']++ or sort($array['key'])
+        if ($node->getAttribute(ArrayDimFetchContextNodeVisitor::IS_IN_WRITE_CONTEXT) === true) {
             return null;
         }
 
@@ -115,30 +103,17 @@ CODE_SAMPLE
     private function refactorCoalesce(Coalesce $coalesce): ?StaticCall
     {
         if (! $coalesce->left instanceof ArrayDimFetch) {
-            $this->markArrayDimFetchNodes($coalesce);
-
             return null;
         }
 
         if ($coalesce->right instanceof Throw_) {
-            $this->markArrayDimFetchNodes($coalesce);
-
             return null;
         }
 
-        $staticCall = $this->createArrGetCall($coalesce->left);
-        if (! $staticCall instanceof StaticCall) {
-            $this->markArrayDimFetchNodes($coalesce);
-
-            return null;
-        }
-
-        $staticCall->args[] = new Arg($coalesce->right);
-
-        return $staticCall;
+        return $this->createArrGetCall($coalesce->left, $coalesce->right);
     }
 
-    private function createArrGetCall(ArrayDimFetch $arrayDimFetch): ?StaticCall
+    private function createArrGetCall(ArrayDimFetch $arrayDimFetch, ?Expr $defaultExpr = null): ?StaticCall
     {
         if (! $this->isValidArrayDimFetch($arrayDimFetch)) {
             return null;
@@ -151,13 +126,19 @@ CODE_SAMPLE
 
         $expr = $this->getRootVariable($arrayDimFetch);
 
+        $args = [
+            new Arg($expr),
+            new Arg($keyPath),
+        ];
+
+        if ($defaultExpr instanceof Expr) {
+            $args[] = new Arg($defaultExpr);
+        }
+
         return new StaticCall(
             new FullyQualified('Illuminate\Support\Arr'),
             'get',
-            [
-                new Arg($expr),
-                new Arg($keyPath),
-            ]
+            $args
         );
     }
 
@@ -232,44 +213,5 @@ CODE_SAMPLE
         }
 
         return $current;
-    }
-
-    private function markArrayDimFetchNodes(Node $node): void
-    {
-        $this->traverseNodesWithCallable($node, function (Node $subNode) use ($node): ?int {
-            // first visit is current node itself
-            if ($node === $subNode) {
-                return null;
-            }
-
-            if ($subNode instanceof ArrayDimFetch) {
-                $subNode->setAttribute(self::HAS_ARRAY_DIM_FETCH, true);
-            }
-
-            return null;
-        });
-    }
-
-    private function containsArrayDimFetch(Node $node): bool
-    {
-        $found = false;
-
-        $originalNode = $node;
-        $this->traverseNodesWithCallable($node, function (Node $subNode) use (&$found, $originalNode): ?int {
-            // first visit is current node itself
-            if ($originalNode === $subNode) {
-                return null;
-            }
-
-            if ($subNode instanceof ArrayDimFetch) {
-                $found = true;
-
-                return NodeVisitor::STOP_TRAVERSAL;
-            }
-
-            return null;
-        });
-
-        return $found;
     }
 }

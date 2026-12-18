@@ -8,11 +8,12 @@ use PhpParser\Node;
 use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
+use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use RectorLaravel\AbstractRector;
 use RectorLaravel\Tests\Rector\MethodCall\RedirectRouteToToRouteHelperRector\RedirectRouteToToRouteHelperRectorTest;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 
 /**
  * @see RedirectRouteToToRouteHelperRectorTest
@@ -85,7 +86,11 @@ CODE_SAMPLE
 
     private function updateRedirectHelperCall(MethodCall $methodCall): ?FuncCall
     {
-        if (! $this->isName($methodCall->name, 'route')) {
+        if (! $methodCall->name instanceof Identifier || ! $this->isName($methodCall->name, 'route')) {
+            return null;
+        }
+
+        if ($methodCall->isFirstClassCallable()) {
             return null;
         }
 
@@ -97,7 +102,7 @@ CODE_SAMPLE
             return null;
         }
 
-        if (! $this->isName($methodCall->var->name, 'redirect')) {
+        if (! $this->isName($methodCall->var, 'redirect')) {
             return null;
         }
 
@@ -113,7 +118,7 @@ CODE_SAMPLE
             return null;
         }
 
-        if (! $this->isName($staticCall->name, 'route')) {
+        if (! $staticCall->name instanceof Identifier || ! $this->isName($staticCall->name, 'route')) {
             return null;
         }
 

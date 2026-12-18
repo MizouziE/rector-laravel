@@ -19,10 +19,10 @@ use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Scalar\String_;
 use PHPStan\Type\ObjectType;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use RectorLaravel\AbstractRector;
 use RectorLaravel\Tests\Rector\Expr\AppEnvironmentComparisonToParameterRector\AppEnvironmentComparisonToParameterRectorTest;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 
 /**
  * @see AppEnvironmentComparisonToParameterRectorTest
@@ -94,7 +94,7 @@ CODE_SAMPLE
     /** @return array{0: MethodCall|StaticCall|null, 1: Expr|null} */
     private function handleFuncCall(FuncCall $funcCall): array
     {
-        if (! $this->isName($funcCall->name, 'in_array')) {
+        if (! $this->isName($funcCall, 'in_array')) {
             return [null, null];
         }
 
@@ -119,7 +119,7 @@ CODE_SAMPLE
         )[0] ?? null;
 
         $otherNode = array_values(
-            array_filter([$binaryOp->left, $binaryOp->right], static fn ($node) => $node !== $methodCall)
+            array_filter([$binaryOp->left, $binaryOp->right], static fn (Expr $node): bool => $node !== $methodCall)
         )[0] ?? null;
 
         return [$methodCall, $otherNode];
@@ -132,7 +132,11 @@ CODE_SAMPLE
             return false;
         }
 
-        if (! $this->isName($node->name, 'environment')) {
+        if (! $node->name instanceof Identifier || ! $this->isName($node->name, 'environment')) {
+            return false;
+        }
+
+        if ($node->isFirstClassCallable()) {
             return false;
         }
 

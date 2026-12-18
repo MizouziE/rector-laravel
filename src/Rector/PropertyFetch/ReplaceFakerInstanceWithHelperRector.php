@@ -14,21 +14,28 @@ use PhpParser\Node\Scalar\InterpolatedString;
 use PHPStan\Reflection\ClassReflection;
 use PHPStan\Reflection\ReflectionProvider;
 use Rector\Reflection\ReflectionResolver;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
+use Rector\VersionBonding\Contract\ComposerPackageConstraintInterface;
+use Rector\VersionBonding\ValueObject\ComposerPackageConstraint;
 use RectorLaravel\AbstractRector;
 use RectorLaravel\NodeVisitor\RandomEnumContextNodeVisitor;
 use RectorLaravel\Tests\Rector\PropertyFetch\ReplaceFakerInstanceWithHelperRector\ReplaceFakerInstanceWithHelperRectorTest;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 
 /**
  * @see ReplaceFakerInstanceWithHelperRectorTest
  */
-final class ReplaceFakerInstanceWithHelperRector extends AbstractRector
+final class ReplaceFakerInstanceWithHelperRector extends AbstractRector implements ComposerPackageConstraintInterface
 {
     public function __construct(
         private readonly ReflectionResolver $reflectionResolver,
         private readonly ReflectionProvider $reflectionProvider,
     ) {}
+
+    public function provideComposerPackageConstraint(): ComposerPackageConstraint
+    {
+        return new ComposerPackageConstraint('laravel/framework', '>=9.0');
+    }
 
     public function getRuleDefinition(): RuleDefinition
     {
@@ -134,7 +141,7 @@ CODE_SAMPLE
 
         return array_reduce(
             $parts,
-            fn (?Expr $carry, Expr $part) => $carry instanceof Expr ? new Concat($carry, $part) : $part,
+            static fn (?Expr $carry, Expr $part): Expr => $carry instanceof Expr ? new Concat($carry, $part) : $part,
         );
     }
 

@@ -13,12 +13,12 @@ use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Scalar;
 use PhpParser\Node\Scalar\String_;
 use Rector\NodeTypeResolver\Node\AttributeKey;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use RectorLaravel\AbstractRector;
 use RectorLaravel\NodeVisitor\ArrayDimFetchContextNodeVisitor;
 use RectorLaravel\Tests\Rector\ArrayDimFetch\RequestVariablesToRequestFacadeRector\RequestVariablesToRequestFacadeRectorTest;
 use RectorLaravel\ValueObject\ReplaceRequestKeyAndMethodValue;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 
 /**
  * @see RequestVariablesToRequestFacadeRectorTest
@@ -76,6 +76,11 @@ CODE_SAMPLE
         // skip inner nodes of superglobal assignments (e.g. the $_POST Variable
         // inside $_POST['key'] = ...) and non-assignment contexts like isset/unset
         if ($node->getAttribute(ArrayDimFetchContextNodeVisitor::IS_IN_SUPERGLOBAL_ASSIGN) === true) {
+            return null;
+        }
+
+        // skip contexts that require a variable, e.g. $_GET['key'] .= 'x' or sort($_GET['key'])
+        if ($node->getAttribute(ArrayDimFetchContextNodeVisitor::IS_IN_WRITE_CONTEXT) === true) {
             return null;
         }
 

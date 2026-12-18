@@ -6,6 +6,7 @@ namespace RectorLaravel\Rector\Class_;
 
 use PhpParser\Node;
 use PhpParser\Node\Expr\Assign;
+use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\PropertyFetch;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Expr\Variable;
@@ -20,11 +21,13 @@ use Rector\PhpParser\Node\BetterNodeFinder;
 use Rector\PhpParser\Node\Value\ValueResolver;
 use Rector\PHPUnit\NodeAnalyzer\SetUpMethodDecorator;
 use Rector\Privatization\NodeManipulator\VisibilityManipulator;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use Rector\ValueObject\MethodName;
+use Rector\VersionBonding\Contract\ComposerPackageConstraintInterface;
+use Rector\VersionBonding\ValueObject\ComposerPackageConstraint;
 use RectorLaravel\AbstractRector;
 use RectorLaravel\Tests\Rector\Class_\AddMockConsoleOutputFalseToConsoleTestsRector\AddMockConsoleOutputFalseToConsoleTestsRectorTest;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 
 /**
  * @changelog https://github.com/laravel/framework/issues/26450#issuecomment-449401202
@@ -32,7 +35,7 @@ use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
  *
  * @see AddMockConsoleOutputFalseToConsoleTestsRectorTest
  */
-final class AddMockConsoleOutputFalseToConsoleTestsRector extends AbstractRector
+final class AddMockConsoleOutputFalseToConsoleTestsRector extends AbstractRector implements ComposerPackageConstraintInterface
 {
     public function __construct(
         private readonly PropertyFetchAnalyzer $propertyFetchAnalyzer,
@@ -41,6 +44,11 @@ final class AddMockConsoleOutputFalseToConsoleTestsRector extends AbstractRector
         private readonly BetterNodeFinder $betterNodeFinder,
         private readonly ValueResolver $valueResolver,
     ) {}
+
+    public function provideComposerPackageConstraint(): ComposerPackageConstraint
+    {
+        return new ComposerPackageConstraint('laravel/framework', '>=5.7');
+    }
 
     public function getRuleDefinition(): RuleDefinition
     {
@@ -112,6 +120,16 @@ CODE_SAMPLE
             return null;
         }
 
+        // output mocking is already handled per test
+        if ($this->hasWithoutMockingConsoleOutputCall($node)) {
+            return null;
+        }
+
+        // other tests rely on PendingCommand returned by artisan()
+        if ($this->usesArtisanReturnValue($node)) {
+            return null;
+        }
+
         $assign = $this->createAssign();
 
         $setUpClassMethod = $node->getMethod(MethodName::SET_UP);
@@ -161,6 +179,33 @@ CODE_SAMPLE
 
             return false;
         });
+    }
+
+    private function hasWithoutMockingConsoleOutputCall(Class_ $class): bool
+    {
+        return (bool) $this->betterNodeFinder->findFirst($class->stmts, fn (Node $node): bool => $node instanceof MethodCall
+            && $this->isName($node->name, 'withoutMockingConsoleOutput'));
+    }
+
+    private function usesArtisanReturnValue(Class_ $class): bool
+    {
+        $artisanCalls = $this->betterNodeFinder->find($class->stmts, $this->isArtisanCall(...));
+
+        $bareArtisanCalls = [];
+        foreach ($this->betterNodeFinder->findInstanceOf($class->stmts, Expression::class) as $expression) {
+            $bareArtisanCalls[] = $expression->expr;
+        }
+
+        return array_any($artisanCalls, static fn (Node $artisanCall): bool => ! in_array($artisanCall, $bareArtisanCalls, true));
+    }
+
+    private function isArtisanCall(Node $node): bool
+    {
+        if (! $node instanceof MethodCall) {
+            return false;
+        }
+
+        return $this->isName($node->name, 'artisan');
     }
 
     private function createAssign(): Assign

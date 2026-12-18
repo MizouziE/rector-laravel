@@ -16,10 +16,10 @@ use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\Node\Stmt\Return_;
 use PhpParser\NodeVisitor;
 use PHPStan\Type\ObjectType;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use RectorLaravel\AbstractRector;
 use RectorLaravel\Tests\Rector\MethodCall\ValidationRuleArrayStringValueToArrayRector\ValidationRuleArrayStringValueToArrayRectorTest;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 
 /**
  * @see ValidationRuleArrayStringValueToArrayRectorTest
@@ -95,7 +95,7 @@ CODE_SAMPLE
         $stringRules = $string->value;
         $newRules = explode('|', $stringRules);
 
-        return new Array_(array_map(static fn (string $rule) => new ArrayItem(new String_($rule)), $newRules));
+        return new Array_(array_map(static fn (string $rule): ArrayItem => new ArrayItem(new String_($rule)), $newRules));
     }
 
     private function processInterpolatedStringRule(InterpolatedString $interpolatedString): Array_
@@ -127,14 +127,27 @@ CODE_SAMPLE
             $allRuleParts[] = $currentParts;
         }
 
-        return new Array_(array_map(fn ($parts) => new ArrayItem(new InterpolatedString($parts)), $allRuleParts));
+        return new Array_(array_map(static fn (array $parts): ArrayItem => new ArrayItem(new InterpolatedString($parts)), $allRuleParts));
     }
 
+    /**
+     * @template TCall of StaticCall|MethodCall
+     *
+     * @param  TCall  $node
+     * @return TCall|null
+     */
     private function refactorCall(StaticCall|MethodCall $node): StaticCall|MethodCall|null
     {
         if (
             ! $this->isName($node->name, 'make')
         ) {
+            return null;
+        }
+
+        if (count($node->args) !== 2) {
+            return null;
+        }
+        if (! $node->args[1] instanceof Arg) {
             return null;
         }
 
@@ -156,13 +169,6 @@ CODE_SAMPLE
             return null;
         }
 
-        if (count($node->args) !== 2) {
-            return null;
-        }
-        if (! $node->args[1] instanceof Arg) {
-            return null;
-        }
-
         // The second argument should be the rules array
         $rulesArgument = $node->args[1]->value;
 
@@ -175,15 +181,15 @@ CODE_SAMPLE
 
     private function refactorValidateCall(MethodCall $methodCall): ?MethodCall
     {
-        if (! $this->isObjectType($methodCall->var, new ObjectType('Illuminate\Http\Request'))) {
-            return null;
-        }
-
         if ($methodCall->args === []) {
             return null;
         }
 
         if (! $methodCall->args[0] instanceof Arg) {
+            return null;
+        }
+
+        if (! $this->isObjectType($methodCall->var, new ObjectType('Illuminate\Http\Request'))) {
             return null;
         }
 

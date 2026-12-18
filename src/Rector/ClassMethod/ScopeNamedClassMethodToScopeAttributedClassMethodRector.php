@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace RectorLaravel\Rector\ClassMethod;
 
-use PhpParser\Modifiers;
 use PhpParser\Node;
 use PhpParser\Node\Attribute;
 use PhpParser\Node\AttributeGroup;
@@ -14,13 +13,15 @@ use PhpParser\Node\Stmt\Class_;
 use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Type\ObjectType;
 use Rector\Php80\NodeAnalyzer\PhpAttributeAnalyzer;
+use Rector\Privatization\NodeManipulator\VisibilityManipulator;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
+use Rector\VendorLocker\ParentClassMethodTypeOverrideGuard;
 use Rector\VersionBonding\Contract\ComposerPackageConstraintInterface;
 use Rector\VersionBonding\ValueObject\ComposerPackageConstraint;
 use RectorLaravel\AbstractRector;
 use RectorLaravel\NodeAnalyzer\ScopeAnalyzer;
 use RectorLaravel\Tests\Rector\ClassMethod\ScopeNamedClassMethodToScopeAttributedClassMethodRector\ScopeNamedClassMethodToScopeAttributedClassMethodRectorTest;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 
 /**
  * @see ScopeNamedClassMethodToScopeAttributedClassMethodRectorTest
@@ -33,6 +34,8 @@ final class ScopeNamedClassMethodToScopeAttributedClassMethodRector extends Abst
         private readonly PhpAttributeAnalyzer $phpAttributeAnalyzer,
         private readonly ReflectionProvider $reflectionProvider,
         private readonly ScopeAnalyzer $scopeAnalyzer,
+        private readonly ParentClassMethodTypeOverrideGuard $parentClassMethodTypeOverrideGuard,
+        private readonly VisibilityManipulator $visibilityManipulator,
     ) {}
 
     public function provideComposerPackageConstraint(): ComposerPackageConstraint
@@ -108,11 +111,15 @@ CODE_SAMPLE
                 continue;
             }
 
+            if ($this->parentClassMethodTypeOverrideGuard->hasParentClassMethod($classMethod)) {
+                continue;
+            }
+
             if ($this->phpAttributeAnalyzer->hasPhpAttribute($classMethod, self::SCOPE_ATTRIBUTE)) {
                 continue;
             }
 
-            $classMethod->flags = Modifiers::PROTECTED;
+            $this->visibilityManipulator->makeProtected($classMethod);
             $classMethod->name = new Identifier($newName);
             $classMethod->attrGroups[] = new AttributeGroup([new Attribute(new FullyQualified(self::SCOPE_ATTRIBUTE))]);
             $changes = true;

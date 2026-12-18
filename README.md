@@ -9,9 +9,7 @@
 
 ## Available Rules
 
-See all available Laravel rules [here](/docs/rector_rules_overview.md). This list includes even the rules that are not yet released, but are available under the `dev-main` branch.
-
-You can also find the released rules on the Rector [Find Rule](https://getrector.com/find-rule?activeRectorSetGroup=laravel) page.
+See the released Laravel rules on the Rector [Find Rule](https://getrector.com/find-rule?activeRectorSetGroup=laravel) page.
 
 ## Install
 
@@ -19,11 +17,24 @@ This package is a [Rector](https://github.com/rectorphp/rector) extension develo
 
 Rules for additional first party packages are included as well e.g. Cashier and Livewire.
 
-Install as a dev dependency:
+Since [Rector 2.9.5](https://github.com/rectorphp/rector/releases/tag/2.9.5), this package is part of [rector/rector](https://github.com/rectorphp/rector), so it works out of the box.
+
+All you need to do is install the main package, and you're good to go:
 
 ```bash
-composer require --dev driftingly/rector-laravel
+composer require rector/rector:^2.9.5 --dev
 ```
+
+### Upgrading from standalone `driftingly/rector-laravel`
+
+`rector/rector` 2.9.5+ ships this package and conflicts with the standalone one. Remove it before upgrading Rector:
+
+```bash
+composer remove driftingly/rector-laravel
+composer require rector/rector:^2.9.5 --dev
+```
+
+No change in `rector.php` is needed - the rules, sets and `withComposerBased(laravel: true)` stay the same.
 
 ## Automate Laravel Upgrades
 
@@ -38,31 +49,27 @@ return RectorConfig::configure()
     ->withComposerBased(laravel: true, /** other options */);
 ```
 
-This registers `RectorLaravel\Set\LaravelSetList::COMPOSER_BASED`, which applies the version sets of Laravel (and of Faker and Livewire, when installed) up to the installed version.
+This registers `RectorLaravel\Set\LaravelSetList::COMPOSER_BASED`, which applies the version sets of Laravel (and of Faker, Livewire, and Cashier, when installed) up to the installed version.
 
-### Manual Configuration
+## Additional Sets
 
-To manually add a version set to your config, use `RectorLaravel\Set\LaravelLevelSetList` and pick the constant that matches your target version.
-Sets for higher versions include sets for lower versions.
+To improve different aspects of your code, enable the prepared sets:
 
 ```php
 <?php declare(strict_types=1);
 
 use Rector\Config\RectorConfig;
-use RectorLaravel\Set\LaravelLevelSetList;
 
 return RectorConfig::configure()
-    ->withSets([
-        LaravelLevelSetList::UP_TO_LARAVEL_130,
-    ]);
+    ->withPreparedSets(
+        laravelCodeQuality: true,
+        laravelCollection: true,
+        laravelTypeDeclarations: true,
+        laravelTesting: true,
+    );
 ```
 
-The sets in `RectorLaravel\Set\LaravelSetList` only contain changes related to a specific version upgrade.
-For example, the rules in `LaravelSetList::LARAVEL_130` apply when upgrading from Laravel 12 to Laravel 13.
-
-## Additional Sets
-
-To improve different aspects of your code, use the sets in `RectorLaravel\Set\LaravelSetList`.
+Other sets in `RectorLaravel\Set\LaravelSetList` can be added with `withSets()`:
 
 ```php
 <?php declare(strict_types=1);
@@ -72,8 +79,8 @@ use RectorLaravel\Set\LaravelSetList;
 
 return RectorConfig::configure()
     ->withSets([
-        LaravelSetList::LARAVEL_CODE_QUALITY,
-        LaravelSetList::LARAVEL_COLLECTION,
+        LaravelSetList::LARAVEL_FACTORIES,
+        LaravelSetList::LARAVEL_IF_HELPERS,
         ...
     ]);
 ```
@@ -113,7 +120,7 @@ return RectorConfig::configure()
 | Rule | Description |
 |------|-------------|
 | [RemoveDumpDataDeadCodeRector](https://github.com/driftingly/rector-laravel/blob/main/src/Rector/FuncCall/RemoveDumpDataDeadCodeRector.php) | Removes debug function calls like `dd()`, `dump()`, etc. from code. Configure with an array of function names to remove (default: `['dd', 'dump']`). |
-| [RouteActionCallableRector](https://github.com/driftingly/rector-laravel/blob/main/src/Rector/StaticCall/RouteActionCallableRector.php) | Converts route action strings like `'UserController@index'` to callable arrays `[UserController::class, 'index']`. Configure with `NAMESPACE` for controller namespace and `ROUTES` for file-specific namespaces. |
+| [RouteActionCallableRector](https://github.com/driftingly/rector-laravel/blob/main/src/Rector/StaticCall/RouteActionCallableRector.php) | Converts route action strings like `'UserController@index'` to callable arrays `[UserController::class, 'index']`. Configure the controller namespace with `CONTROLLER_NAMESPACE` (the `'namespace'` key) and file-specific namespaces with `ROUTES`. |
 | [WhereToWhereLikeRector](https://github.com/driftingly/rector-laravel/blob/main/src/Rector/MethodCall/WhereToWhereLikeRector.php) | Converts `where('column', 'like', 'value')` to `whereLike('column', 'value')` calls. Configure with `USING_POSTGRES_DRIVER` boolean to handle PostgreSQL vs MySQL differences. |
 
 ## Opinionated Rules
@@ -172,6 +179,7 @@ Remember to always add `--` before the arguments when using the composer script.
 Thank you everyone who works so hard on improving this package:
 
 - [@TomasVotruba](https://github.com/TomasVotruba)
+- [@samsonasik](https://github.com/samsonasik)
 - [@peterfox](https://github.com/peterfox)
 - [@GeniJaho](https://github.com/GeniJaho)
 - [@driftingly](https://github.com/driftingly)
