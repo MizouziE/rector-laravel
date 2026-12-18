@@ -56,18 +56,6 @@ final readonly class FactoryChainAnalyzer
             return null;
         }
 
-        $relation = $this->resolveRelationName($prefix, $methodCall->getArg('relationship', 1), $model, $relatedModel);
-
-        if ($relation === null) {
-            return null;
-        }
-
-        $name = $this->resolveMagicMethodName($prefix, $relation);
-
-        if ($name === null || ! $this->isEncapsulatableRelation($prefix, $model, $relation, $relatedModel, $scope)) {
-            return null;
-        }
-
         $factoryCountAndState = $this->factoryArgumentsAnalyzer->resolveCountAndState($factoryArg->value);
 
         if (! $factoryCountAndState instanceof FactoryCountAndState) {
@@ -77,6 +65,18 @@ final readonly class FactoryChainAnalyzer
         $arguments = $this->resolveMagicMethodArguments($prefix, $factoryCountAndState);
 
         if ($arguments === null) {
+            return null;
+        }
+
+        $relation = $this->resolveRelationName($prefix, $methodCall->getArg('relationship', 1), $model, $relatedModel);
+
+        if ($relation === null) {
+            return null;
+        }
+
+        $name = $this->resolveMagicMethodName($prefix, $relation);
+
+        if ($name === null || ! $this->isEncapsulatableRelation($prefix, $model, $relation, $relatedModel, $scope)) {
             return null;
         }
 

@@ -28,9 +28,13 @@ final readonly class FactoryArgumentsAnalyzer
         $state = null;
 
         while ($expr instanceof MethodCall) {
-            $arg = match ($this->nodeNameResolver->getName($expr->name)) {
-                'count', 'times' => $expr->getArg('count', 0),
-                'state' => $expr->getArg('state', 0),
+            $name = $this->nodeNameResolver->getName($expr->name);
+
+            $arg = match (true) {
+                $name === 'state' && ! $state instanceof Array_ => $expr->getArg('state', 0),
+                $name === 'count' && ! $count instanceof Expr => $expr->getArg('count', 0),
+                $name === 'times' && ! $count instanceof Expr
+                    && $expr->var instanceof StaticCall && $expr->var->args === [] => $expr->getArg('count', 0),
                 default => null,
             };
 
@@ -38,18 +42,12 @@ final readonly class FactoryArgumentsAnalyzer
                 return null;
             }
 
-            if ($this->nodeNameResolver->isName($expr->name, 'times') && ! $this->isBareFactoryCall($expr->var)) {
-                return null;
-            }
-
-            if ($this->nodeNameResolver->isName($expr->name, 'state')) {
-                if ($state instanceof Array_ || ! $arg->value instanceof Array_) {
+            if ($name === 'state') {
+                if (! $arg->value instanceof Array_) {
                     return null;
                 }
 
                 $state = $arg->value;
-            } elseif ($count instanceof Expr) {
-                return null;
             } else {
                 $count = $arg->value;
             }
@@ -62,13 +60,6 @@ final readonly class FactoryArgumentsAnalyzer
         return $expr instanceof StaticCall
             ? $this->mergeFactoryArguments($expr, $factoryCountAndState)
             : $factoryCountAndState;
-    }
-
-    private function isBareFactoryCall(Expr $expr): bool
-    {
-        return $expr instanceof StaticCall
-            && $this->nodeNameResolver->isName($expr->name, 'factory')
-            && $expr->args === [];
     }
 
     private function mergeFactoryArguments(
