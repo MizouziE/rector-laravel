@@ -79,7 +79,7 @@ final readonly class FactoryArgumentsAnalyzer
         $stateArg = $staticCall->getArg('state', 1);
         $matchedArgs = array_filter([$countArg, $stateArg]);
 
-        if ($staticCall->isFirstClassCallable() || count($matchedArgs) !== count($staticCall->getArgs())) {
+        if (count($matchedArgs) !== count($staticCall->getArgs())) {
             return null;
         }
 
