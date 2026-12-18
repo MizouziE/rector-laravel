@@ -5,7 +5,7 @@ namespace RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector
 use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Post;
 use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\User;
 
-function makePosts(string $relation, User $user, array $factories, mixed $count): void
+function makePosts(string $relation, User $user, array $factories, mixed $count, array $arguments): void
 {
     $has = User::factory()->has(...);
     User::factory()->has(...$factories)->create();
@@ -16,6 +16,8 @@ function makePosts(string $relation, User $user, array $factories, mixed $count)
     User::factory()->has(Post::factory()->state(fn () => ['published' => true]))->create();
     User::factory()->has(Post::factory()->draft())->create();
     User::factory()->has(Post::factory($count))->create();
+    User::factory()->has(Post::factory(...$arguments))->create();
+    User::factory()->has(Post::factory()->count(2, ...$arguments))->create();
 }
 
 ?>

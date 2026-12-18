@@ -7,14 +7,13 @@ use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Sourc
 
 function makeUsers(int $count): void
 {
-    User::factory()->has(Post::factory(3))->create();
     User::factory()->has(Post::factory(['published' => true]))->create();
     User::factory()->has(Post::factory(3, ['published' => true]))->create();
-    User::factory()->has(Post::factory(count: 3))->create();
     User::factory()->has(Post::factory(state: ['published' => true], count: 3))->create();
     User::factory()->has(Post::factory(null, ['published' => true]))->create();
     User::factory()->has(Post::factory($count))->create();
-    User::factory()->has(Post::factory(random_int(1, 3)))->create();
+    User::factory()->has(Post::factory(['published' => true])->state(['featured' => false]))->create();
+    User::factory()->has(Post::factory(['published' => true])->count(2))->create();
 }
 
 ?>
@@ -28,14 +27,13 @@ use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Sourc
 
 function makeUsers(int $count): void
 {
-    User::factory()->hasPosts(3)->create();
     User::factory()->hasPosts(['published' => true])->create();
     User::factory()->hasPosts(3, ['published' => true])->create();
-    User::factory()->hasPosts(3)->create();
     User::factory()->hasPosts(3, ['published' => true])->create();
     User::factory()->hasPosts(['published' => true])->create();
     User::factory()->hasPosts($count)->create();
-    User::factory()->hasPosts(random_int(1, 3))->create();
+    User::factory()->hasPosts(['published' => true, 'featured' => false])->create();
+    User::factory()->hasPosts(2, ['published' => true])->create();
 }
 
 ?>

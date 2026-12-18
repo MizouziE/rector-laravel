@@ -12,18 +12,14 @@ User::factory()
 User::factory()->has(Post::factory())
     ->create();
 
-User::factory()
-    ->has(Post::factory(3, [
-        'published' => true,
-        'featured' => false,
-    ]))
-    ->create();
-
 function makeUser()
 {
     return User::factory()
         ->hasRoles()
-        ->has(Post::factory(3, ['published' => true]))
+        ->has(Post::factory(3, [
+            'published' => true,
+            'featured' => false,
+        ]))
         ->create();
 }
 
@@ -43,18 +39,14 @@ User::factory()
 User::factory()->hasPosts()
     ->create();
 
-User::factory()
-    ->hasPosts(3, [
-        'published' => true,
-        'featured' => false,
-    ])
-    ->create();
-
 function makeUser()
 {
     return User::factory()
         ->hasRoles()
-        ->hasPosts(3, ['published' => true])
+        ->hasPosts(3, [
+            'published' => true,
+            'featured' => false,
+        ])
         ->create();
 }
 

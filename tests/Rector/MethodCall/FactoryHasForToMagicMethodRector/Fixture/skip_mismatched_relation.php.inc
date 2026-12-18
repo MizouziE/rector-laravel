@@ -11,7 +11,6 @@ final class Employee extends Person
 {
 }
 
-Team::factory()->has(Tag::factory(), 'people')->create();
 Team::factory()->has(Employee::factory(), 'people')->create();
 Post::factory()->for(Tag::factory(), 'user')->create();
 
