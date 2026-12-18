@@ -7,6 +7,7 @@ use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Sourc
 
 Post::factory()->for(User::factory())->create();
 Post::factory()->for(User::factory()->state(['name' => 'Taylor']))->create();
+Post::factory()->for(User::factory(2)->count(null))->create();
 
 ?>
 -----
@@ -19,5 +20,6 @@ use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Sourc
 
 Post::factory()->forUser()->create();
 Post::factory()->forUser(['name' => 'Taylor'])->create();
+Post::factory()->forUser()->create();
 
 ?>

@@ -14,7 +14,6 @@ function makePosts(string $relation, User $user, array $factories, mixed $count,
     User::factory()->has(Post::factory(), $relation)->create();
     Post::factory()->for($user)->create();
     User::factory()->has(Post::factory()->state(fn () => ['published' => true]))->create();
-    User::factory()->has(Post::factory()->state(['published' => true])->state(['featured' => false]))->create();
     User::factory()->has(Post::factory()->draft())->create();
     User::factory()->has(Post::factory($count))->create();
     User::factory()->has(Post::factory(...$arguments))->create();

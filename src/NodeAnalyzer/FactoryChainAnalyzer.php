@@ -15,7 +15,6 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
-use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Scalar\String_;
@@ -24,7 +23,6 @@ use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
 use Rector\NodeNameResolver\NodeNameResolver;
-use RectorLaravel\ValueObject\FactoryCountAndState;
 use RectorLaravel\ValueObject\FactoryMagicMethod;
 
 final readonly class FactoryChainAnalyzer
@@ -56,13 +54,7 @@ final readonly class FactoryChainAnalyzer
             return null;
         }
 
-        $factoryCountAndState = $this->factoryArgumentsAnalyzer->resolveCountAndState($factoryArg->value);
-
-        if (! $factoryCountAndState instanceof FactoryCountAndState) {
-            return null;
-        }
-
-        $arguments = $this->resolveMagicMethodArguments($prefix, $factoryCountAndState);
+        $arguments = $this->factoryArgumentsAnalyzer->resolveMagicMethodArguments($prefix, $factoryArg->value);
 
         if ($arguments === null) {
             return null;
@@ -168,34 +160,5 @@ final readonly class FactoryChainAnalyzer
     private function isRelation(string $relationClass, Type $relationType): bool
     {
         return (new ObjectType($relationClass))->isSuperTypeOf($relationType)->yes();
-    }
-
-    /**
-     * @return list<Expr>|null
-     */
-    private function resolveMagicMethodArguments(string $prefix, FactoryCountAndState $factoryCountAndState): ?array
-    {
-        $count = $factoryCountAndState->getCount();
-        $state = $factoryCountAndState->getState();
-
-        if ($prefix === 'for') {
-            if ($count instanceof Expr) {
-                return null;
-            }
-
-            return $state instanceof Array_ ? [$state] : [];
-        }
-
-        $arguments = [];
-
-        if ($count instanceof Expr) {
-            $arguments[] = $count;
-        }
-
-        if ($state instanceof Array_) {
-            $arguments[] = $state;
-        }
-
-        return $arguments;
     }
 }
