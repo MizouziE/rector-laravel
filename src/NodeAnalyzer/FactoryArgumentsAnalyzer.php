@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace RectorLaravel\NodeAnalyzer;
 
 use PhpParser\Node\Arg;
+use PhpParser\Node\ArrayItem;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\MethodCall;
@@ -37,6 +38,7 @@ final readonly class FactoryArgumentsAnalyzer
             $arg = match (true) {
                 $name === 'state' => $expr->getArg('state', 0),
                 $name === 'count' => $expr->getArg('count', 0),
+                // times() is static, so Laravel throws away anything configured before it; that code is left alone rather than deleted
                 $name === 'times' && $expr->var instanceof StaticCall && $expr->var->args === [] => $expr->getArg('count', 0),
                 default => null,
             };
@@ -108,7 +110,30 @@ final readonly class FactoryArgumentsAnalyzer
 
         $state = $this->mergeStates(array_reverse($states));
 
-        return $state instanceof Array_ ? [...$arguments, $state] : null;
+        if (! $state instanceof Array_) {
+            return null;
+        }
+
+        if ($count instanceof Expr && $this->overtakesSideEffects($count, $state)) {
+            return null;
+        }
+
+        return [...$arguments, $state];
+    }
+
+    private function overtakesSideEffects(Expr $count, Array_ $state): bool
+    {
+        if (! $this->sideEffectNodeDetector->detect($count)) {
+            return false;
+        }
+
+        $countPosition = $count->getStartFilePos();
+
+        return array_any(
+            $state->items,
+            fn (ArrayItem $arrayItem): bool => $arrayItem->getStartFilePos() < $countPosition
+                && $this->sideEffectNodeDetector->detect($arrayItem->value),
+        );
     }
 
     /**
