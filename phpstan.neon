@@ -62,6 +62,12 @@ parameters:
                 - src/Rector/ClassMethod/AbstractAddGenericReturnTypeToRelationsRector.php
                 - src/Rector/ClassMethod/AddGenericBuilderToScopesRector.php
 
+        # a printer key rules are meant to set (rectorphp/rector-src#7910), not yet in symplify's allow-list
+        -
+            message: '#setAttribute\("newline_on_fluent_call"\)#'
+            identifier: rector.avoidFeatureSetAttributeInRector
+            path: src/Rector/MethodCall/FactoryHasForToMagicMethodRector.php
+
         # internal set configs still reference deprecated set list constants on purpose
         -
             identifier: classConstant.deprecated
