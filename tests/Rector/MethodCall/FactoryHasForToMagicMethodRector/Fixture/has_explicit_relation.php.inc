@@ -2,10 +2,10 @@
 
 namespace RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Fixture;
 
-use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Product;
-use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Variation;
+use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Post;
+use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\User;
 
-Product::factory()->has(Variation::factory()->times(3), 'pieces')->create();
+User::factory()->has(Post::factory()->times(3), 'articles')->create();
 
 ?>
 -----
@@ -13,9 +13,9 @@ Product::factory()->has(Variation::factory()->times(3), 'pieces')->create();
 
 namespace RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Fixture;
 
-use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Product;
-use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Variation;
+use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Post;
+use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\User;
 
-Product::factory()->hasPieces(3)->create();
+User::factory()->hasArticles(3)->create();
 
 ?>

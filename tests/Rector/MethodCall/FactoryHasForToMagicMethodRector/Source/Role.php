@@ -5,7 +5,7 @@ namespace RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
-class Label extends Model
+class Role extends Model
 {
     use HasFactory;
 }

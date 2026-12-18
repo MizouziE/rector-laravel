@@ -2,10 +2,10 @@
 
 namespace RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Fixture;
 
-use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Type;
-use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Variation;
+use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Post;
+use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\User;
 
-Variation::factory()->for(Type::factory(2))->create();
-Variation::factory()->for(Type::factory()->count(2))->create();
+Post::factory()->for(User::factory(2))->create();
+Post::factory()->for(User::factory()->count(2))->create();
 
 ?>

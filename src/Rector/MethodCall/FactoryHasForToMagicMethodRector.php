@@ -43,11 +43,15 @@ final class FactoryHasForToMagicMethodRector extends AbstractRector implements C
         return new RuleDefinition(
             $description,
             [
-                new CodeSample(<<<'CODE_SAMPLE'
-Product::factory()->has(Variation::factory()->times(3))->create();
-CODE_SAMPLE,
+                new CodeSample(
                     <<<'CODE_SAMPLE'
-Product::factory()->hasVariations(3)->create();
+User::factory()->has(Post::factory()->count(3))->create();
+Post::factory()->for(User::factory()->state(['name' => 'Taylor']))->create();
+CODE_SAMPLE
+                    ,
+                    <<<'CODE_SAMPLE'
+User::factory()->hasPosts(3)->create();
+Post::factory()->forUser(['name' => 'Taylor'])->create();
 CODE_SAMPLE
                 ),
             ]

@@ -2,11 +2,11 @@
 
 namespace RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Fixture;
 
-use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Product;
-use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Variation;
+use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Post;
+use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\User;
 
-Product::factory()->has(Variation::factory(['online' => true])->state(['featured' => false]))->create();
-Product::factory()->has(Variation::factory(['online' => true])->count(2))->create();
+User::factory()->has(Post::factory(['published' => true])->state(['featured' => false]))->create();
+User::factory()->has(Post::factory(['published' => true])->count(2))->create();
 
 ?>
 -----
@@ -14,10 +14,10 @@ Product::factory()->has(Variation::factory(['online' => true])->count(2))->creat
 
 namespace RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Fixture;
 
-use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Product;
-use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Variation;
+use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Post;
+use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\User;
 
-Product::factory()->hasVariations(['online' => true, 'featured' => false])->create();
-Product::factory()->hasVariations(2, ['online' => true])->create();
+User::factory()->hasPosts(['published' => true, 'featured' => false])->create();
+User::factory()->hasPosts(2, ['published' => true])->create();
 
 ?>

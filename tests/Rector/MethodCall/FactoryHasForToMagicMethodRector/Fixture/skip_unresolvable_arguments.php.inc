@@ -2,17 +2,16 @@
 
 namespace RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Fixture;
 
-use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Product;
-use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Type;
-use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Variation;
+use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Post;
+use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\User;
 
-function makeVariations(string $relation, Type $type): void
+function makePosts(string $relation, User $user): void
 {
-    Product::factory()->has(Variation::factory(), $relation)->create();
-    Variation::factory()->for($type)->create();
-    Product::factory()->has(Variation::factory()->state(fn () => ['online' => true]))->create();
-    Product::factory()->has(Variation::factory()->offline())->create();
-    Product::factory()->has(Variation::factory(random_int(1, 3)))->create();
+    User::factory()->has(Post::factory(), $relation)->create();
+    Post::factory()->for($user)->create();
+    User::factory()->has(Post::factory()->state(fn () => ['published' => true]))->create();
+    User::factory()->has(Post::factory()->draft())->create();
+    User::factory()->has(Post::factory(random_int(1, 3)))->create();
 }
 
 ?>

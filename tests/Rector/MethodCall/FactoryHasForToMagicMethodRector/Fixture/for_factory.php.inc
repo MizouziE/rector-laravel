@@ -2,12 +2,12 @@
 
 namespace RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Fixture;
 
-use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Type;
-use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Variation;
+use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Post;
+use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\User;
 
-Variation::factory()->for(Type::factory())->create();
-Variation::factory()->for(Type::factory(['name' => 'Colour']))->create();
-Variation::factory()->for(Type::factory()->state(['name' => 'Colour']))->create();
+Post::factory()->for(User::factory())->create();
+Post::factory()->for(User::factory(['name' => 'Taylor']))->create();
+Post::factory()->for(User::factory()->state(['name' => 'Taylor']))->create();
 
 ?>
 -----
@@ -15,11 +15,11 @@ Variation::factory()->for(Type::factory()->state(['name' => 'Colour']))->create(
 
 namespace RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Fixture;
 
-use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Type;
-use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Variation;
+use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\Post;
+use RectorLaravel\Tests\Rector\MethodCall\FactoryHasForToMagicMethodRector\Source\User;
 
-Variation::factory()->forType()->create();
-Variation::factory()->forType(['name' => 'Colour'])->create();
-Variation::factory()->forType(['name' => 'Colour'])->create();
+Post::factory()->forUser()->create();
+Post::factory()->forUser(['name' => 'Taylor'])->create();
+Post::factory()->forUser(['name' => 'Taylor'])->create();
 
 ?>
