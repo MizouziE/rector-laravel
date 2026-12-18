@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Rector\Config\RectorConfig;
 use RectorLaravel\Rector\Class_\AddExtendsAnnotationToModelFactoriesRector;
 use RectorLaravel\Rector\Class_\AddHasFactoryToModelsRector;
+use RectorLaravel\Rector\MethodCall\FactoryHasForToMagicMethodRector;
 use RectorLaravel\Rector\StaticCall\FactoryCountAndStateToMethodCallsRector;
 
 return RectorConfig::configure()
@@ -13,4 +14,5 @@ return RectorConfig::configure()
         AddHasFactoryToModelsRector::class,
         AddExtendsAnnotationToModelFactoriesRector::class,
         FactoryCountAndStateToMethodCallsRector::class,
+        FactoryHasForToMagicMethodRector::class,
     ]);
